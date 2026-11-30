@@ -807,10 +807,11 @@ public sealed class PtService : IPtService
                 throw new BusinessRuleException("Hội viên chưa có gói tập đang hoạt động.");
             }
 
-            if (subscription.RemainingPtSessions <= 0)
-            {
-                throw new BusinessRuleException("Hội viên không còn số buổi tập PT khả dụng trong gói hiện tại.");
-            }
+            await EnsureHasAvailablePtBookingQuotaAsync(
+                request.MemberId,
+                subscription.RemainingPtSessions,
+                "Hội viên không còn số buổi tập PT khả dụng trong gói hiện tại.",
+                cancellationToken);
 
             if (!string.IsNullOrEmpty(subscription.AssignedPtId) && subscription.AssignedPtId != request.PtId)
             {
@@ -926,12 +927,12 @@ public sealed class PtService : IPtService
                 ?? throw new BusinessRuleException(
                     "Bạn chưa được phân công PT phụ trách hoặc gói tập không còn hiệu lực.");
 
-            // 3. Kiểm tra còn buổi PT (UC 10.1 — phụ 4.1)
-            if (subscription.RemainingPtSessions <= 0)
-            {
-                throw new BusinessRuleException(
-                    "Bạn không còn số buổi tập PT khả dụng để đặt thêm lịch.");
-            }
+            // 3. Kiểm tra còn buổi PT và không vượt quá số buổi còn lại (UC 10.1 — phụ 4.1)
+            await EnsureHasAvailablePtBookingQuotaAsync(
+                request.MemberUserName,
+                subscription.RemainingPtSessions,
+                "Bạn không còn số buổi tập PT khả dụng để đặt thêm lịch.",
+                cancellationToken);
 
             // 4. Kiểm tra hội viên không trùng lịch trong cùng khung giờ (UC 10.1 — phụ 4.3)
             var sessionStart = slot.AvailableDate.ToDateTime(slot.StartTime);
@@ -1470,6 +1471,30 @@ public sealed class PtService : IPtService
         var sessionStart = slot.AvailableDate.ToDateTime(slot.StartTime);
         double hoursUntilStart = (sessionStart - DateTime.UtcNow).TotalHours;
         return hoursUntilStart < CancellationGracePeriodHours;
+    }
+
+    /// <summary>Kiểm tra hội viên còn buổi PT và tổng ca đang Booked chưa vượt quá RemainingPtSessions.</summary>
+    private async Task EnsureHasAvailablePtBookingQuotaAsync(
+        string memberUserName,
+        int? remainingPtSessions,
+        string emptyQuotaMessage,
+        CancellationToken cancellationToken)
+    {
+        if (!remainingPtSessions.HasValue || remainingPtSessions.Value <= 0)
+        {
+            throw new BusinessRuleException(emptyQuotaMessage);
+        }
+
+        int bookedCount = await _unitOfWork.Repository<PTTrainingSession>().CountAsync(
+            s => s.MemberId == memberUserName &&
+                 s.Status == nameof(PtSessionStatus.Booked),
+            cancellationToken);
+
+        if (bookedCount >= remainingPtSessions.Value)
+        {
+            throw new BusinessRuleException(
+                $"Hội viên đã đặt {bookedCount} ca tập và đạt giới hạn {remainingPtSessions.Value} buổi PT còn lại trong gói.");
+        }
     }
 
     /// <summary>Trừ 1 buổi RemainingPtSessions của hội viên (gói ACTIVE đầu tiên tìm được).</summary>
