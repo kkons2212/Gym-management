@@ -2,7 +2,7 @@
     x:Class="GymManagement.Desktop.Dialogs.ReceiptPreviewDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="XEM TRƯỚC PHIẾU THU TIỀN K80"
+    Title="XEM TRƯỚC PHIẾU THU TIỀN"
     PrimaryButtonText="In Phiếu Thu"
     CloseButtonText="Đóng"
     DefaultButton="Primary"
