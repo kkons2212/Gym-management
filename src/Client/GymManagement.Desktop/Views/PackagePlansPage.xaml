@@ -13,6 +13,7 @@
                 <ResourceDictionary Source="ms-appx:///Styles/ColorTokens.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <converters:StatusToBrushConverter x:Key="StatusToBrushConverter" />
+            <converters:StatusTextConverter x:Key="StatusTextConverter" />
             <converters:CurrencyFormatterConverter x:Key="CurrencyFormatterConverter" />
             <converters:StringFormatConverter x:Key="StringFormatConverter" />
             <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
@@ -167,7 +168,7 @@
                                                    HorizontalAlignment="Right" />
                                         <Border Background="{x:Bind Status, Converter={StaticResource StatusToBrushConverter}}"
                                                 CornerRadius="10" Padding="8,3" HorizontalAlignment="Right">
-                                            <TextBlock Text="{x:Bind Status}" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF" />
+                                            <TextBlock Text="{x:Bind Status, Converter={StaticResource StatusTextConverter}}" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF" />
                                         </Border>
                                         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
                                             <Button Content="Sửa" Click="OnEditPackageClicked" Height="30" FontSize="11" Padding="10,0" />

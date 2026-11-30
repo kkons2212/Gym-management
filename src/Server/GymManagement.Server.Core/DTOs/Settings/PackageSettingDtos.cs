@@ -24,7 +24,8 @@ public record UpdatePackagePlanRequest(
     int DurationDays,
     int? MaxCheckInSessions = null,
     bool IsPtIncluded = false,
-    int? TotalPtSessions = null
+    int? TotalPtSessions = null,
+    string? Status = null
 );
 
 /// <summary>

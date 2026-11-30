@@ -619,6 +619,23 @@ public sealed class SystemSettingService : ISystemSettingService
         plan.IsPtIncluded = ptIncludedByte;
         plan.TotalPtSessions = request.TotalPtSessions;
 
+        if (!string.IsNullOrWhiteSpace(request.Status))
+        {
+            string normalizedStatus = request.Status.Trim().ToUpperInvariant();
+            if (normalizedStatus == StatusActive)
+            {
+                plan.IsActive = 1;
+            }
+            else if (normalizedStatus == StatusDiscontinued)
+            {
+                plan.IsActive = 0;
+            }
+            else
+            {
+                throw new ValidationException("Trạng thái gói tập chỉ chấp nhận ACTIVE hoặc DISCONTINUED.");
+            }
+        }
+
         packageRepo.Update(plan);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 

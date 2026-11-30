@@ -128,6 +128,12 @@ public sealed partial class PackagePlanEditDialog : ContentDialog
             return;
         }
 
+        string selectedStatus = "ACTIVE";
+        if (CboStatus.SelectedItem is ComboBoxItem statusItem && statusItem.Tag != null)
+        {
+            selectedStatus = statusItem.Tag.ToString() ?? "ACTIVE";
+        }
+
         // 2. Idempotency Lock
         IsPrimaryButtonEnabled = false;
         PrSaving.Visibility = Visibility.Visible;
@@ -142,7 +148,8 @@ public sealed partial class PackagePlanEditDialog : ContentDialog
                 durationDays,
                 maxCheckIn,
                 isPtIncluded,
-                totalPtSessions
+                totalPtSessions,
+                selectedStatus
             );
 
             SavedPlan = await _apiClient.UpdatePackagePlanAsync(_targetPlan.PlanId, request);

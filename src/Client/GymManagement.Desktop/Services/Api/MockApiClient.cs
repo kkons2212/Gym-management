@@ -330,9 +330,17 @@ public class MockApiClient : IApiClient
         return Task.FromResult(true);
     }
 
-    public Task<IReadOnlyList<PackagePlanDto>> GetPackagePlansAsync()
+    public Task<IReadOnlyList<PackagePlanDto>> GetPackagePlansAsync(bool includeInactive = false)
     {
-        return Task.FromResult<IReadOnlyList<PackagePlanDto>>(_packages);
+        if (includeInactive)
+        {
+            return Task.FromResult<IReadOnlyList<PackagePlanDto>>(_packages);
+        }
+
+        IReadOnlyList<PackagePlanDto> activePackages = _packages
+            .Where(p => string.Equals(p.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        return Task.FromResult(activePackages);
     }
 
     public Task<IReadOnlyList<InvoiceDto>> GetInvoicesAsync(string? searchQuery = null, DateTime? fromDate = null, DateTime? toDate = null)
@@ -1030,6 +1038,12 @@ public class MockApiClient : IApiClient
                 totalPt = request.TotalPtSessions.Value;
             }
 
+            string nextStatus = existing.Status;
+            if (!string.IsNullOrWhiteSpace(request.Status))
+            {
+                nextStatus = request.Status.Trim().ToUpperInvariant();
+            }
+
             var updated = new PackagePlanDto(
                 existing.PlanId,
                 request.Name.Trim(),
@@ -1039,7 +1053,7 @@ public class MockApiClient : IApiClient
                 maxCheckIn,
                 totalPt,
                 request.IsPtIncluded,
-                existing.Status
+                nextStatus
             );
             _packages[index] = updated;
             return Task.FromResult(updated);

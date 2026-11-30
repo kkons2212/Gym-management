@@ -46,7 +46,6 @@
                 <TextBlock Text="Trạng thái kinh doanh" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
                 <ComboBox x:Name="CboStatus" HorizontalAlignment="Stretch" Height="36">
                     <ComboBoxItem Content="Đang kinh doanh" Tag="ACTIVE" IsSelected="True" />
-                    <ComboBoxItem Content="Tạm dừng" Tag="INACTIVE" />
                     <ComboBoxItem Content="Ngừng kinh doanh" Tag="DISCONTINUED" />
                 </ComboBox>
             </StackPanel>
