@@ -444,7 +444,7 @@ public sealed class WebApiClient : IWebApiClient
         {
             Content = JsonContent.Create(request)
         };
-        await SendAsync<bool>(httpReq);
+        await SendAsync<PtSessionDto>(httpReq);
         return true;
     }
 

@@ -515,7 +515,7 @@ public sealed class PtService : IPtService
                 else if (item.Register)
                 {
                     // Ràng buộc: Không được đăng ký thời gian đã qua
-                    var now = DateTime.Now;
+                    var now = GetVietnamNow();
                     if (item.AvailableDate < DateOnly.FromDateTime(now) ||
                         (item.AvailableDate == DateOnly.FromDateTime(now) && item.StartTime <= TimeOnly.FromDateTime(now)))
                     {
@@ -1423,6 +1423,9 @@ public sealed class PtService : IPtService
     // 11. PRIVATE HELPER METHODS — Business Logic
     // =========================================================================
 
+    /// <summary>Lấy thời gian hiện tại theo múi giờ Việt Nam (UTC+7).</summary>
+    private static DateTime GetVietnamNow() => DateTime.UtcNow.AddHours(7);
+
     /// <summary>Kiểm tra ca tập đã đến giờ diễn ra chưa.</summary>
     private async Task EnsureSessionStartedAsync(
         PTTrainingSession session,
@@ -1443,7 +1446,7 @@ public sealed class PtService : IPtService
         }
 
         var sessionStart = slot.AvailableDate.ToDateTime(slot.StartTime);
-        if (DateTime.UtcNow < sessionStart)
+        if (GetVietnamNow() < sessionStart)
         {
             throw new BusinessRuleException("Ca tập chưa đến giờ diễn ra, không thể xác nhận hoàn thành.");
         }
@@ -1469,7 +1472,7 @@ public sealed class PtService : IPtService
         }
 
         var sessionStart = slot.AvailableDate.ToDateTime(slot.StartTime);
-        double hoursUntilStart = (sessionStart - DateTime.UtcNow).TotalHours;
+        double hoursUntilStart = (sessionStart - GetVietnamNow()).TotalHours;
         return hoursUntilStart < CancellationGracePeriodHours;
     }
 
