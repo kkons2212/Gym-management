@@ -489,10 +489,11 @@ public class CheckInServiceTests
             CreateTestUser("admin01", "Admin Quản Trị", "0903333333")
         };
 
+        DateTime now = DateTime.Now;
         var logs = new List<CheckInLog>
         {
-            new() { CheckInId = "CK00000001", check_in_at = today, Status = "SUCCESS", SubscriptionId = "sub01", UserName = "user01", VerifiedByAdminId = "admin01" },
-            new() { CheckInId = "CK00000002", check_in_at = today, Status = "DENIED", DenialReason = "Hết hạn", SubscriptionId = "sub02", UserName = "user02", VerifiedByAdminId = "admin01" }
+            new() { CheckInId = "CK00000001", CheckInAt = now, Status = "SUCCESS", SubscriptionId = "sub01", UserName = "user01", VerifiedByAdminId = "admin01" },
+            new() { CheckInId = "CK00000002", CheckInAt = now, Status = "DENIED", DenialReason = "Hết hạn", SubscriptionId = "sub02", UserName = "user02", VerifiedByAdminId = "admin01" }
         };
 
         _checkInRepoMock.Setup(r => r.FindAsync(It.IsAny<Expression<Func<CheckInLog, bool>>>(), It.IsAny<CancellationToken>()))
@@ -513,7 +514,7 @@ public class CheckInServiceTests
     public async Task GetTodayCheckInLogsAsync_WhenStatusFilterApplied_ReturnsMatchingLogs()
     {
         // Arrange
-        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        DateTime today = DateTime.Today;
         var users = new List<User>
         {
             CreateTestUser("user01", "Hội Viên Một", "0901111111"),
@@ -522,8 +523,8 @@ public class CheckInServiceTests
 
         var logs = new List<CheckInLog>
         {
-            new() { CheckInId = "CK00000001", check_in_at = today, Status = "SUCCESS", SubscriptionId = "sub01", UserName = "user01" },
-            new() { CheckInId = "CK00000002", check_in_at = today, Status = "DENIED", DenialReason = "Bảo lưu", SubscriptionId = "sub02", UserName = "user02" }
+            new() { CheckInId = "CK00000001", CheckInAt = today, Status = "SUCCESS", SubscriptionId = "sub01", UserName = "user01" },
+            new() { CheckInId = "CK00000002", CheckInAt = today, Status = "DENIED", DenialReason = "Bảo lưu", SubscriptionId = "sub02", UserName = "user02" }
         };
 
         _checkInRepoMock.Setup(r => r.FindAsync(It.IsAny<Expression<Func<CheckInLog, bool>>>(), It.IsAny<CancellationToken>()))
@@ -544,12 +545,12 @@ public class CheckInServiceTests
     public async Task GetCurrentAttendanceCountAsync_ReturnsCountOfTodaySuccessfulCheckIns()
     {
         // Arrange
-        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        DateTime today = DateTime.Today;
         var logs = new List<CheckInLog>
         {
-            new() { CheckInId = "CK00000001", check_in_at = today, Status = "SUCCESS", SubscriptionId = "sub01", UserName = "user01" },
-            new() { CheckInId = "CK00000002", check_in_at = today, Status = "SUCCESS", SubscriptionId = "sub02", UserName = "user02" },
-            new() { CheckInId = "CK00000003", check_in_at = today, Status = "SUCCESS", SubscriptionId = "sub03", UserName = "user03" }
+            new() { CheckInId = "CK00000001", CheckInAt = today, Status = "SUCCESS", SubscriptionId = "sub01", UserName = "user01" },
+            new() { CheckInId = "CK00000002", CheckInAt = today, Status = "SUCCESS", SubscriptionId = "sub02", UserName = "user02" },
+            new() { CheckInId = "CK00000003", CheckInAt = today, Status = "SUCCESS", SubscriptionId = "sub03", UserName = "user03" }
         };
 
         _checkInRepoMock.Setup(r => r.FindAsync(It.IsAny<Expression<Func<CheckInLog, bool>>>(), It.IsAny<CancellationToken>()))

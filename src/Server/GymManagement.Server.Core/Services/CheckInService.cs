@@ -73,17 +73,18 @@ public sealed class CheckInService : ICheckInService
 
         // 2. Kiểm tra các điều kiện nghiêm ngặt của gói tập (Guard Clauses)
 
+        bool isQrCheckIn = !string.IsNullOrWhiteSpace(request.QrCode);
         // Quy tắc 1: Gói tập đang bảo lưu
         if (string.Equals(subscription.Status, "FROZEN", StringComparison.OrdinalIgnoreCase))
         {
-            await RecordDeniedCheckInSafeAsync(subscription.SubscriptionId, user.UserName, "Gói tập của hội viên đang tạm ngưng bảo lưu (FROZEN).", adminId, cancellationToken);
+            await RecordDeniedCheckInSafeAsync(subscription.SubscriptionId, user.UserName, "Gói tập của hội viên đang tạm ngưng bảo lưu (FROZEN).", adminId, isQrCheckIn, cancellationToken);
             throw new BusinessRuleException($"Gói tập của hội viên {user.FullName ?? user.UserName} đang tạm ngưng bảo lưu (FROZEN).");
         }
 
         // Quy tắc 2: Gói tập đã bị hủy
         if (string.Equals(subscription.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase))
         {
-            await RecordDeniedCheckInSafeAsync(subscription.SubscriptionId, user.UserName, "Gói tập của hội viên đã bị hủy.", adminId, cancellationToken);
+            await RecordDeniedCheckInSafeAsync(subscription.SubscriptionId, user.UserName, "Gói tập của hội viên đã bị hủy.", adminId, isQrCheckIn, cancellationToken);
             throw new BusinessRuleException($"Gói tập của hội viên {user.FullName ?? user.UserName} đã bị hủy.");
         }
 
@@ -114,21 +115,21 @@ public sealed class CheckInService : ICheckInService
                 expireDateText = $" vào ngày {subscription.EndDate.Value:dd/MM/yyyy}";
             }
 
-            await RecordDeniedCheckInSafeAsync(subscription.SubscriptionId, user.UserName, "Gói tập của hội viên đã hết hạn.", adminId, cancellationToken);
+            await RecordDeniedCheckInSafeAsync(subscription.SubscriptionId, user.UserName, "Gói tập của hội viên đã hết hạn.", adminId, isQrCheckIn, cancellationToken);
             throw new BusinessRuleException($"Gói tập của hội viên {user.FullName ?? user.UserName} đã hết hạn{expireDateText}.");
         }
 
         // Quy tắc 4: Gói tập không ở trạng thái ACTIVE
         if (!string.Equals(subscription.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
         {
-            await RecordDeniedCheckInSafeAsync(subscription.SubscriptionId, user.UserName, "Gói tập của hội viên không ở trạng thái hoạt động.", adminId, cancellationToken);
+            await RecordDeniedCheckInSafeAsync(subscription.SubscriptionId, user.UserName, "Gói tập của hội viên không ở trạng thái hoạt động.", adminId, isQrCheckIn, cancellationToken);
             throw new BusinessRuleException($"Gói tập của hội viên {user.FullName ?? user.UserName} không ở trạng thái hoạt động.");
         }
 
         // Quy tắc 5: Gói tập đã hết số lượt vào phòng khả dụng
         if (subscription.RemainingCheckInSessions <= 0)
         {
-            await RecordDeniedCheckInSafeAsync(subscription.SubscriptionId, user.UserName, "Gói tập của hội viên đã hết số lượt vào phòng khả dụng.", adminId, cancellationToken);
+            await RecordDeniedCheckInSafeAsync(subscription.SubscriptionId, user.UserName, "Gói tập của hội viên đã hết số lượt vào phòng khả dụng.", adminId, isQrCheckIn, cancellationToken);
             throw new BusinessRuleException($"Gói tập của hội viên {user.FullName ?? user.UserName} đã hết số lượt vào phòng khả dụng.");
         }
 
@@ -138,11 +139,11 @@ public sealed class CheckInService : ICheckInService
             subscription.RemainingCheckInSessions -= 1;
             _unitOfWork.Repository<MemberSubscription>().Update(subscription);
 
-            string checkInId = GenerateCheckInId();
+            string checkInId = GenerateCheckInId(isQrCheckIn);
             var checkInLog = new CheckInLog
             {
                 CheckInId = checkInId,
-                check_in_at = today,
+                CheckInAt = DateTime.Now,
                 Status = STATUS_SUCCESS,
                 DenialReason = null,
                 SubscriptionId = subscription.SubscriptionId,
@@ -232,10 +233,11 @@ public sealed class CheckInService : ICheckInService
         string? statusFilter = null,
         CancellationToken cancellationToken = default)
     {
-        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        DateTime startOfDay = DateTime.Today;
+        DateTime endOfDay = startOfDay.AddDays(1);
 
         var logs = await _unitOfWork.Repository<CheckInLog>()
-            .FindAsync(l => l.check_in_at == today, cancellationToken);
+            .FindAsync(l => l.CheckInAt >= startOfDay && l.CheckInAt < endOfDay, cancellationToken);
 
         var users = await _unitOfWork.Repository<User>().GetAllAsync(cancellationToken);
         var userDict = users.ToDictionary(u => u.UserName, u => u.FullName ?? u.UserName);
@@ -281,11 +283,7 @@ public sealed class CheckInService : ICheckInService
                 }
             }
 
-            DateTime checkInTime = DateTime.UtcNow;
-            if (log.check_in_at.HasValue)
-            {
-                checkInTime = log.check_in_at.Value.ToDateTime(TimeOnly.MinValue);
-            }
+            DateTime checkInTime = log.CheckInAt ?? DateTime.Now;
 
             string status = STATUS_SUCCESS;
             if (!string.IsNullOrWhiteSpace(log.Status))
@@ -293,10 +291,20 @@ public sealed class CheckInService : ICheckInService
                 status = log.Status;
             }
 
+            string checkInMethod = "Tại quầy";
+            if (log.CheckInId.StartsWith("QR", StringComparison.OrdinalIgnoreCase))
+            {
+                checkInMethod = "Quét QR";
+            }
+            else if (log.CheckInId.StartsWith("MN", StringComparison.OrdinalIgnoreCase))
+            {
+                checkInMethod = "Nhập mã thủ công";
+            }
+
             result.Add(new CheckInLogDto(
                 CheckInId: log.CheckInId,
                 CheckInTime: checkInTime,
-                CheckInMethod: "Tại quầy",
+                CheckInMethod: checkInMethod,
                 Notes: log.DenialReason,
                 MemberName: memberName,
                 VerifiedByAdminName: adminName,
@@ -310,9 +318,10 @@ public sealed class CheckInService : ICheckInService
     /// <inheritdoc />
     public async Task<int> GetCurrentAttendanceCountAsync(CancellationToken cancellationToken = default)
     {
-        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        DateTime startOfDay = DateTime.Today;
+        DateTime endOfDay = startOfDay.AddDays(1);
         var logs = await _unitOfWork.Repository<CheckInLog>()
-            .FindAsync(l => l.check_in_at == today && l.Status == STATUS_SUCCESS, cancellationToken);
+            .FindAsync(l => l.CheckInAt >= startOfDay && l.CheckInAt < endOfDay && l.Status == STATUS_SUCCESS, cancellationToken);
 
         return logs.Count;
     }
@@ -454,17 +463,17 @@ public sealed class CheckInService : ICheckInService
         string userName,
         string reason,
         string? verifiedByAdminId,
+        bool isQrCheckIn,
         CancellationToken cancellationToken)
     {
         try
         {
-            DateOnly today = DateOnly.FromDateTime(DateTime.Today);
-            string checkInId = GenerateCheckInId();
+            string checkInId = GenerateCheckInId(isQrCheckIn);
 
             var deniedLog = new CheckInLog
             {
                 CheckInId = checkInId,
-                check_in_at = today,
+                CheckInAt = DateTime.Now,
                 Status = STATUS_DENIED,
                 DenialReason = reason,
                 SubscriptionId = subscriptionId,
@@ -487,7 +496,7 @@ public sealed class CheckInService : ICheckInService
         }
     }
 
-    private static string GenerateCheckInId()
+    private static string GenerateCheckInId(bool isQrCheckIn = false)
     {
         byte[] randomBytes = new byte[4];
         using (var rng = RandomNumberGenerator.Create())
@@ -496,6 +505,11 @@ public sealed class CheckInService : ICheckInService
         }
 
         uint randomInt = BitConverter.ToUInt32(randomBytes, 0) % 100000000;
-        return $"{CHECKIN_ID_PREFIX}{randomInt:D8}";
+        string prefix = "MN";
+        if (isQrCheckIn)
+        {
+            prefix = "QR";
+        }
+        return $"{prefix}{randomInt:D8}";
     }
 }

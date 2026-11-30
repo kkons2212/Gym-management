@@ -128,6 +128,25 @@ public sealed class WebApiClient : IWebApiClient
                 return null;
             }
 
+            string? assignedPtName = null;
+            if (!string.IsNullOrWhiteSpace(sub.AssignedPtId))
+            {
+                assignedPtName = sub.AssignedPtId;
+                try
+                {
+                    var ptReq = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/pt/trainers/{Uri.EscapeDataString(sub.AssignedPtId)}");
+                    var ptProfile = await SendAsync<PtProfileDto>(ptReq);
+                    if (ptProfile != null && !string.IsNullOrWhiteSpace(ptProfile.FullName))
+                    {
+                        assignedPtName = ptProfile.FullName;
+                    }
+                }
+                catch (Exception)
+                {
+                    // Fallback về AssignedPtId nếu không lấy được tên đầy đủ
+                }
+            }
+
             return new MemberSubscriptionDetailDto(
                 SubscriptionId: sub.SubscriptionId,
                 UserName: currentUser.UserId,
@@ -140,7 +159,7 @@ public sealed class WebApiClient : IWebApiClient
                 RemainingPtSessions: sub.RemainingPtSessions,
                 Status: sub.Status.ToString().ToUpperInvariant(),
                 AssignedPtId: sub.AssignedPtId,
-                AssignedPtName: null,
+                AssignedPtName: assignedPtName,
                 FreezeStartDate: sub.FreezeStartDate,
                 FreezeEndDate: sub.FreezeEndDate
             );
@@ -157,13 +176,24 @@ public sealed class WebApiClient : IWebApiClient
 
     public async Task<string> GetMyCheckInQrCodeAsync()
     {
-        var sub = await GetMySubscriptionAsync();
-        if (sub != null)
+        var currentUser = _authStateProvider.CurrentUser;
+        if (currentUser != null)
         {
-            return sub.SubscriptionId;
+            try
+            {
+                var httpReq = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/members/{Uri.EscapeDataString(currentUser.UserId)}/active-subscription");
+                var sub = await SendAsync<SubscriptionDetailResponse>(httpReq);
+                if (sub != null && !string.IsNullOrWhiteSpace(sub.QrCode))
+                {
+                    return sub.QrCode;
+                }
+            }
+            catch (Exception)
+            {
+                // Fallback below
+            }
         }
 
-        var currentUser = _authStateProvider.CurrentUser;
         return currentUser?.UserId ?? "NO_SUBSCRIPTION";
     }
 
@@ -223,7 +253,7 @@ public sealed class WebApiClient : IWebApiClient
 
     public async Task<IReadOnlyList<PtSlotDto>> GetPtAvailableSlotsAsync(string ptUserName, DateOnly startDate, DateOnly endDate)
     {
-        string url = $"/api/v1/pt/trainers/{Uri.EscapeDataString(ptUserName)}/slots?startDate={startDate:yyyy-MM-dd}&endDate={endDate:yyyy-MM-dd}";
+        string url = $"/api/v1/pt/trainers/{Uri.EscapeDataString(ptUserName)}/slots?fromDate={startDate:yyyy-MM-dd}&toDate={endDate:yyyy-MM-dd}";
         var httpReq = new HttpRequestMessage(HttpMethod.Get, url);
         return (await SendAsync<IReadOnlyList<PtSlotDto>>(httpReq)) ?? [];
     }
@@ -339,6 +369,22 @@ public sealed class WebApiClient : IWebApiClient
                 status = "ACTIVE";
             }
 
+            int completedCount = 0;
+            try
+            {
+                string sessionsUrl = $"/api/v1/pt/sessions?ptId={Uri.EscapeDataString(currentUser.UserId)}";
+                var sessionsReq = new HttpRequestMessage(HttpMethod.Get, sessionsUrl);
+                var sessions = await SendAsync<IReadOnlyList<PtSessionDto>>(sessionsReq);
+                if (sessions != null)
+                {
+                    completedCount = sessions.Count(s => s.Status == GymManagement.Server.Core.Enums.PtSessionStatus.Completed);
+                }
+            }
+            catch (Exception)
+            {
+                // Fallback 0 nếu không tải được lịch sử ca tập
+            }
+
             return new PtMyProfileDto(
                 UserName: trainer.PtId,
                 FullName: trainer.FullName,
@@ -348,7 +394,7 @@ public sealed class WebApiClient : IWebApiClient
                 ActiveStudentsCount: trainer.ActiveStudentsCount,
                 RatingAverage: trainer.RatingAverage,
                 ReviewCount: trainer.ReviewCount,
-                CompletedSessionsCount: 0,
+                CompletedSessionsCount: completedCount,
                 UpcomingSessionsCount: trainer.PendingSessionsCount
             );
         }

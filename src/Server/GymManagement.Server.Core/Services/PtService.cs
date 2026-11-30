@@ -127,7 +127,28 @@ public sealed class PtService : IPtService
                 cancellationToken)
             ?? throw new NotFoundException($"Không tìm thấy PT với mã: {ptId}");
 
-        return MapToProfileDto(user, 0, 0, 0, 0m);
+        int studentCount = await _unitOfWork.Repository<MemberSubscription>()
+            .CountAsync(
+                s => s.AssignedPtId == user.UserName && s.Status == StatusActive,
+                cancellationToken);
+
+        int pendingCount = await _unitOfWork.Repository<PTTrainingSession>()
+            .CountAsync(
+                s => s.PtId == user.UserName && s.Status == nameof(PtSessionStatus.Booked),
+                cancellationToken);
+
+        var ratedSessions = await _unitOfWork.Repository<PTTrainingSession>()
+            .FindAsync(
+                s => s.PtId == user.UserName && s.RatingStars != null,
+                cancellationToken);
+
+        decimal avgRating = 0m;
+        if (ratedSessions.Count > 0)
+        {
+            avgRating = Math.Round((decimal)ratedSessions.Average(s => (double)s.RatingStars!.Value), 1);
+        }
+
+        return MapToProfileDto(user, studentCount, pendingCount, ratedSessions.Count, avgRating);
     }
 
     /// <inheritdoc/>
@@ -381,12 +402,26 @@ public sealed class PtService : IPtService
                 s => s.AssignedPtId == ptId && s.Status == StatusActive,
                 cancellationToken);
 
-        var memberUserNames = subscriptions.ToDictionary(s => s.UserName, s => s);
+        var memberSubMap = new Dictionary<string, MemberSubscription>(StringComparer.OrdinalIgnoreCase);
+        foreach (var sub in subscriptions)
+        {
+            if (!memberSubMap.ContainsKey(sub.UserName))
+            {
+                memberSubMap[sub.UserName] = sub;
+            }
+        }
+
+        if (memberSubMap.Count == 0)
+        {
+            return [];
+        }
+
+        var userNamesList = memberSubMap.Keys.ToList();
 
         // Lấy thông tin User của từng học viên
         var users = await _unitOfWork.Repository<User>()
             .FindAsync(
-                u => memberUserNames.ContainsKey(u.UserName) &&
+                u => userNamesList.Contains(u.UserName) &&
                      (searchTerm == null ||
                       (u.FullName != null && u.FullName.Contains(searchTerm)) ||
                       u.UserName.Contains(searchTerm)),
@@ -394,7 +429,7 @@ public sealed class PtService : IPtService
 
         return users.Select(u =>
         {
-            memberUserNames.TryGetValue(u.UserName, out var sub);
+            memberSubMap.TryGetValue(u.UserName, out var sub);
             return new MemberSummaryDto(
                 UserName: u.UserName,
                 FullName: u.FullName ?? string.Empty,
@@ -442,6 +477,8 @@ public sealed class PtService : IPtService
         await _unitOfWork.ExecuteTransactionAsync(async () =>
         {
             var availRepo = _unitOfWork.Repository<PTAvailability>();
+            int availCount = await availRepo.CountAsync(cancellationToken: cancellationToken);
+            var usedAvailIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var item in request.Slots)
             {
@@ -460,7 +497,7 @@ public sealed class PtService : IPtService
                     if (!item.Register && existing.IsBooked == 1)
                     {
                         throw new BusinessRuleException(
-                            $"Khung giờ {existing.AvailableDate:dd/MM} {existing.StartTime:hh\\:mm} " +
+                            $"Khung giờ {existing.AvailableDate:dd/MM} {existing.StartTime:HH:mm} " +
                             "đã có hội viên đặt lịch, không thể hủy.");
                     }
 
@@ -483,11 +520,20 @@ public sealed class PtService : IPtService
                         (item.AvailableDate == DateOnly.FromDateTime(now) && item.StartTime <= TimeOnly.FromDateTime(now)))
                     {
                         throw new BusinessRuleException(
-                            $"Không thể đăng ký khung giờ rảnh ở thời điểm đã qua ({item.AvailableDate:dd/MM/yyyy} {item.StartTime:hh\\:mm}).");
+                            $"Không thể đăng ký khung giờ rảnh ở thời điểm đã qua ({item.AvailableDate:dd/MM/yyyy} {item.StartTime:HH:mm}).");
                     }
 
-                    // Tạo slot mới
-                    string newAvailId = await GenerateUniqueAvailabilityIdAsync(cancellationToken);
+                    // Tạo slot mới với mã duy nhất trong cả lô (batch)
+                    string newAvailId;
+                    do
+                    {
+                        availCount++;
+                        newAvailId = $"AVL{availCount:D7}";
+                    } while (usedAvailIds.Contains(newAvailId) ||
+                             await availRepo.ExistsAsync(a => a.AvailabilityId == newAvailId, cancellationToken));
+
+                    usedAvailIds.Add(newAvailId);
+
                     var newSlot = new PTAvailability
                     {
                         AvailabilityId = newAvailId,
@@ -529,9 +575,65 @@ public sealed class PtService : IPtService
                      (toDate == null || s.SessionEndTime <= DateOnly.FromDateTime(toDate.Value)),
                 cancellationToken);
 
+        if (sessions.Count == 0)
+        {
+            return [];
+        }
+
+        var availIds = sessions
+            .Where(s => !string.IsNullOrEmpty(s.AvailabilityId))
+            .Select(s => s.AvailabilityId!)
+            .Distinct()
+            .ToList();
+
+        var availabilities = new Dictionary<string, PTAvailability>();
+        if (availIds.Count > 0)
+        {
+            var avails = await _unitOfWork.Repository<PTAvailability>()
+                .FindAsync(a => availIds.Contains(a.AvailabilityId), cancellationToken);
+            foreach (var a in avails)
+            {
+                availabilities[a.AvailabilityId] = a;
+            }
+        }
+
+        var userIds = sessions
+            .SelectMany(s => new[] { s.PtId, s.MemberId })
+            .Where(id => !string.IsNullOrEmpty(id))
+            .Distinct()
+            .ToList();
+
+        var users = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (userIds.Count > 0)
+        {
+            var userEntities = await _unitOfWork.Repository<User>()
+                .FindAsync(u => userIds.Contains(u.UserName), cancellationToken);
+            foreach (var u in userEntities)
+            {
+                if (!string.IsNullOrWhiteSpace(u.FullName))
+                {
+                    users[u.UserName] = u.FullName;
+                }
+            }
+        }
+
         return sessions
             .OrderBy(s => s.SessionStartTime)
-            .Select(s => MapToSessionDto(s))
+            .ThenBy(s =>
+            {
+                if (!string.IsNullOrEmpty(s.AvailabilityId) && availabilities.TryGetValue(s.AvailabilityId, out var a))
+                {
+                    return a.StartTime;
+                }
+                return TimeOnly.MinValue;
+            })
+            .Select(s =>
+            {
+                availabilities.TryGetValue(s.AvailabilityId ?? string.Empty, out var avail);
+                users.TryGetValue(s.PtId, out var ptFullName);
+                users.TryGetValue(s.MemberId, out var memberFullName);
+                return MapToSessionDto(s, avail, ptFullName, memberFullName);
+            })
             .ToList();
     }
 
@@ -1590,17 +1692,42 @@ public sealed class PtService : IPtService
             IsBooked: s.IsBooked == 1);
     }
 
-    private static PtSessionDto MapToSessionDto(PTTrainingSession s)
+    private static PtSessionDto MapToSessionDto(
+        PTTrainingSession s,
+        PTAvailability? avail = null,
+        string? ptFullName = null,
+        string? memberFullName = null)
     {
         Enum.TryParse<PtSessionStatus>(s.Status, out var status);
+
+        TimeOnly startTime = TimeOnly.MinValue;
+        TimeOnly endTime = TimeOnly.MaxValue;
+        if (avail != null)
+        {
+            startTime = avail.StartTime;
+            endTime = avail.EndTime;
+        }
+
+        string displayPtName = s.PtId;
+        if (!string.IsNullOrWhiteSpace(ptFullName))
+        {
+            displayPtName = ptFullName;
+        }
+
+        string displayMemberName = s.MemberId;
+        if (!string.IsNullOrWhiteSpace(memberFullName))
+        {
+            displayMemberName = memberFullName;
+        }
+
         return new PtSessionDto(
             SessionId: s.PTSessionId,
             PtId: s.PtId,
-            PtName: s.PtId,              // placeholder — sẽ dùng JOIN khi có EF Core entity thật
+            PtName: displayPtName,
             MemberUserName: s.MemberId,
-            MemberFullName: s.MemberId,
-            SessionStartTime: s.SessionStartTime.ToDateTime(TimeOnly.MinValue),
-            SessionEndTime: s.SessionEndTime.ToDateTime(TimeOnly.MaxValue),
+            MemberFullName: displayMemberName,
+            SessionStartTime: s.SessionStartTime.ToDateTime(startTime),
+            SessionEndTime: s.SessionEndTime.ToDateTime(endTime),
             Status: status,
             WorkoutNotes: s.WorkoutNotes,
             RatingStars: s.RatingStars,

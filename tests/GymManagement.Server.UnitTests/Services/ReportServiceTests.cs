@@ -115,13 +115,13 @@ public sealed class ReportServiceTests
         _checkIns.Add(new CheckInLog
         {
             CheckInId = "CK00000001",
-            CheckInAt = today,
+            CheckInAt = today.ToDateTime(TimeOnly.MinValue),
             Status = "SUCCESS"
         });
         _checkIns.Add(new CheckInLog
         {
             CheckInId = "CK00000002",
-            CheckInAt = today,
+            CheckInAt = today.ToDateTime(TimeOnly.MinValue),
             Status = "DENIED"
         });
 
@@ -333,13 +333,13 @@ public sealed class ReportServiceTests
         _checkIns.Add(new CheckInLog
         {
             CheckInId = "CK10000001",
-            CheckInAt = date,
+            CheckInAt = date.ToDateTime(TimeOnly.MinValue),
             Status = "SUCCESS"
         });
         _checkIns.Add(new CheckInLog
         {
             CheckInId = "CK10000002",
-            CheckInAt = date,
+            CheckInAt = date.ToDateTime(TimeOnly.MinValue),
             Status = "DENIED",
             DenialReason = "Gói tập đã hết hạn"
         });
@@ -509,7 +509,7 @@ public sealed class ReportServiceTests
         _checkIns.Add(new CheckInLog
         {
             CheckInId = "CK001",
-            CheckInAt = new DateOnly(2026, 11, 5),
+            CheckInAt = new DateTime(2026, 11, 5, 9, 30, 0),
             Status = "SUCCESS"
         });
 

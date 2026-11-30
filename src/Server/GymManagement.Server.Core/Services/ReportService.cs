@@ -103,7 +103,7 @@ public sealed class ReportService : IReportService
         for (int i = 0; i < allCheckIns.Count; i++)
         {
             var log = allCheckIns[i];
-            if (log.CheckInAt.HasValue && log.CheckInAt.Value == today && string.Equals(log.Status, StatusSuccess, StringComparison.OrdinalIgnoreCase))
+            if (log.CheckInAt.HasValue && DateOnly.FromDateTime(log.CheckInAt.Value) == today && string.Equals(log.Status, StatusSuccess, StringComparison.OrdinalIgnoreCase))
             {
                 todayCheckIns++;
                 todayLogs.Add(log);
@@ -519,7 +519,13 @@ public sealed class ReportService : IReportService
         {
             var log = allCheckIns[i];
 
-            if (!IsDateInRange(log.CheckInAt, request.FromDate, request.ToDate))
+            DateOnly? logDate = null;
+            if (log.CheckInAt.HasValue)
+            {
+                logDate = DateOnly.FromDateTime(log.CheckInAt.Value);
+            }
+
+            if (!IsDateInRange(logDate, request.FromDate, request.ToDate))
             {
                 continue;
             }
@@ -975,6 +981,11 @@ public sealed class ReportService : IReportService
 
     private static int ExtractHourFromLog(CheckInLog log)
     {
+        if (log.CheckInAt.HasValue && log.CheckInAt.Value.TimeOfDay != TimeSpan.Zero)
+        {
+            return log.CheckInAt.Value.Hour;
+        }
+
         // Trich xuat gio tu CheckInId hoac hash code mot cach dong nhat cho phong gym (6h - 21h)
         if (string.IsNullOrWhiteSpace(log.CheckInId))
         {

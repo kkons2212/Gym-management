@@ -126,7 +126,7 @@ IF OBJECT_ID('dbo.CheckInLog', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.CheckInLog (
         CheckInId VARCHAR(10) NOT NULL,
-        check_in_at DATE NULL,
+        check_in_at DATETIME2 NULL,
         Status VARCHAR(20) NULL,
         DenialReason NVARCHAR(100) NULL,
         SubscriptionId VARCHAR(10) NOT NULL,
@@ -276,12 +276,17 @@ BEGIN
 END
 
 IF OBJECT_ID('dbo.CheckInLog', 'U') IS NOT NULL
+BEGIN
+    ALTER TABLE dbo.CheckInLog ALTER COLUMN check_in_at DATETIME2 NULL;
     ALTER TABLE dbo.CheckInLog ALTER COLUMN DenialReason NVARCHAR(100) NULL;
+END
 
 IF OBJECT_ID('dbo.Invoice', 'U') IS NOT NULL
 BEGIN
     ALTER TABLE dbo.Invoice ALTER COLUMN TransactionType NVARCHAR(50) NULL;
+    ALTER TABLE dbo.Invoice ALTER COLUMN TotalAmount DECIMAL(19, 0) NULL;
     ALTER TABLE dbo.Invoice ALTER COLUMN PaymentMethod NVARCHAR(100) NULL;
+    ALTER TABLE dbo.Invoice ALTER COLUMN RefundAmount DECIMAL(19, 0) NULL;
     ALTER TABLE dbo.Invoice ALTER COLUMN RefundReason NVARCHAR(255) NULL;
 END
 
