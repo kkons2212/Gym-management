@@ -515,7 +515,7 @@ public sealed class PtService : IPtService
                 else if (item.Register)
                 {
                     // Ràng buộc: Không được đăng ký thời gian đã qua
-                    var now = DateTime.Now;
+                    var now = GetVietnamNow();
                     if (item.AvailableDate < DateOnly.FromDateTime(now) ||
                         (item.AvailableDate == DateOnly.FromDateTime(now) && item.StartTime <= TimeOnly.FromDateTime(now)))
                     {
@@ -807,10 +807,11 @@ public sealed class PtService : IPtService
                 throw new BusinessRuleException("Hội viên chưa có gói tập đang hoạt động.");
             }
 
-            if (subscription.RemainingPtSessions <= 0)
-            {
-                throw new BusinessRuleException("Hội viên không còn số buổi tập PT khả dụng trong gói hiện tại.");
-            }
+            await EnsureHasAvailablePtBookingQuotaAsync(
+                request.MemberId,
+                subscription.RemainingPtSessions,
+                "Hội viên không còn số buổi tập PT khả dụng trong gói hiện tại.",
+                cancellationToken);
 
             if (!string.IsNullOrEmpty(subscription.AssignedPtId) && subscription.AssignedPtId != request.PtId)
             {
@@ -926,12 +927,12 @@ public sealed class PtService : IPtService
                 ?? throw new BusinessRuleException(
                     "Bạn chưa được phân công PT phụ trách hoặc gói tập không còn hiệu lực.");
 
-            // 3. Kiểm tra còn buổi PT (UC 10.1 — phụ 4.1)
-            if (subscription.RemainingPtSessions <= 0)
-            {
-                throw new BusinessRuleException(
-                    "Bạn không còn số buổi tập PT khả dụng để đặt thêm lịch.");
-            }
+            // 3. Kiểm tra còn buổi PT và không vượt quá số buổi còn lại (UC 10.1 — phụ 4.1)
+            await EnsureHasAvailablePtBookingQuotaAsync(
+                request.MemberUserName,
+                subscription.RemainingPtSessions,
+                "Bạn không còn số buổi tập PT khả dụng để đặt thêm lịch.",
+                cancellationToken);
 
             // 4. Kiểm tra hội viên không trùng lịch trong cùng khung giờ (UC 10.1 — phụ 4.3)
             var sessionStart = slot.AvailableDate.ToDateTime(slot.StartTime);
@@ -1422,6 +1423,9 @@ public sealed class PtService : IPtService
     // 11. PRIVATE HELPER METHODS — Business Logic
     // =========================================================================
 
+    /// <summary>Lấy thời gian hiện tại theo múi giờ Việt Nam (UTC+7).</summary>
+    private static DateTime GetVietnamNow() => DateTime.UtcNow.AddHours(7);
+
     /// <summary>Kiểm tra ca tập đã đến giờ diễn ra chưa.</summary>
     private async Task EnsureSessionStartedAsync(
         PTTrainingSession session,
@@ -1442,7 +1446,7 @@ public sealed class PtService : IPtService
         }
 
         var sessionStart = slot.AvailableDate.ToDateTime(slot.StartTime);
-        if (DateTime.UtcNow < sessionStart)
+        if (GetVietnamNow() < sessionStart)
         {
             throw new BusinessRuleException("Ca tập chưa đến giờ diễn ra, không thể xác nhận hoàn thành.");
         }
@@ -1468,8 +1472,32 @@ public sealed class PtService : IPtService
         }
 
         var sessionStart = slot.AvailableDate.ToDateTime(slot.StartTime);
-        double hoursUntilStart = (sessionStart - DateTime.UtcNow).TotalHours;
+        double hoursUntilStart = (sessionStart - GetVietnamNow()).TotalHours;
         return hoursUntilStart < CancellationGracePeriodHours;
+    }
+
+    /// <summary>Kiểm tra hội viên còn buổi PT và tổng ca đang Booked chưa vượt quá RemainingPtSessions.</summary>
+    private async Task EnsureHasAvailablePtBookingQuotaAsync(
+        string memberUserName,
+        int? remainingPtSessions,
+        string emptyQuotaMessage,
+        CancellationToken cancellationToken)
+    {
+        if (!remainingPtSessions.HasValue || remainingPtSessions.Value <= 0)
+        {
+            throw new BusinessRuleException(emptyQuotaMessage);
+        }
+
+        int bookedCount = await _unitOfWork.Repository<PTTrainingSession>().CountAsync(
+            s => s.MemberId == memberUserName &&
+                 s.Status == nameof(PtSessionStatus.Booked),
+            cancellationToken);
+
+        if (bookedCount >= remainingPtSessions.Value)
+        {
+            throw new BusinessRuleException(
+                $"Hội viên đã đặt {bookedCount} ca tập và đạt giới hạn {remainingPtSessions.Value} buổi PT còn lại trong gói.");
+        }
     }
 
     /// <summary>Trừ 1 buổi RemainingPtSessions của hội viên (gói ACTIVE đầu tiên tìm được).</summary>
