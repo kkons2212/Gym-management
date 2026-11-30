@@ -19,7 +19,7 @@
                 <TextBlock Text="LỊCH SỬ HÓA ĐƠN &amp; IN PHIẾU THU"
                            FontSize="20" FontWeight="Bold"
                            Foreground="{StaticResource TextPrimaryBrush}" />
-                <TextBlock Text="Tra cứu lịch sử giao dịch, in lại phiếu thu nhiệt K80 và xử lý yêu cầu hoàn tiền"
+                <TextBlock Text="Tra cứu lịch sử giao dịch, in lại phiếu thu nhiệt và xử lý yêu cầu hoàn tiền"
                            FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
             </StackPanel>
         </Grid>
@@ -164,7 +164,7 @@
 
                                 <!-- Actions -->
                                 <StackPanel Grid.Column="7" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <Button Content="In K80" Click="OnPrintReceiptClicked" Height="30" FontSize="11" Padding="8,2" />
+                                    <Button Content="In phiếu thu" Click="OnPrintReceiptClicked" Height="30" FontSize="11" Padding="8,2" />
                                     <Button Content="Hoàn Tiền" Click="OnRefundInvoiceClicked" Height="30" FontSize="11" Padding="8,2"
                                             Background="#3B2610" BorderBrush="{StaticResource StatusWarningBrush}" BorderThickness="1"
                                             Foreground="{StaticResource StatusWarningBrush}" />
