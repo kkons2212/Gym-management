@@ -2,7 +2,7 @@
 .SYNOPSIS
     Script khởi tạo và nạp cơ sở dữ liệu GymManagementDb vào SQL Server trên Docker.
 .DESCRIPTION
-    Thực thi file Document/init_docker_db.sql bao gồm DDL 9 bảng vật lý và Seed Data
+    Thực thi file init_docker_db.sql bao gồm DDL 9 bảng vật lý và Seed Data
     (Role, User admin băm BCrypt, PackagePlan) vào máy chủ SQL Server.
 .PARAMETER Server
     Địa chỉ máy chủ SQL Server (Mặc định: localhost,1433).
@@ -35,7 +35,7 @@ param(
     [string]$ContainerName = "",
 
     [Parameter(Mandatory = $false)]
-    [string]$SqlFile = "Document/init_docker_db.sql"
+    [string]$SqlFile = "init_docker_db.sql"
 )
 
 $ErrorActionPreference = "Stop"

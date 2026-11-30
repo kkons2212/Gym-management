@@ -39,7 +39,7 @@ jobs:
               - 'src/Server/**'
               - 'tests/**'
               - 'Document/GymManagement_Physical_Model.sql'
-              - 'Document/init_docker_db.sql'
+              - 'init_docker_db.sql'
               - 'scripts/**'
               - '.github/workflows/ci.yml'
               - 'GymManagement.sln'
@@ -192,18 +192,18 @@ jobs:
       - name: Verify Docker SQL Server Init Script (Syntax & Seed Data)
         run: |
           python3 -c "
-          tables = ['Role', '[User]', 'PackagePlan', 'PTAvailability', 'PTTrainingSession', 'MemberSubscription', 'CheckInLog', 'Invoice', 'MemberBodyMetric']
-          content = open('Document/init_docker_db.sql', encoding='utf-8').read()
+          tables = ['Role', '[User]', 'PackagePlan', 'PTAvailability', 'PTTrainingSession', 'MemberSubscription', 'CheckInLog', 'Invoice', 'MemberBodyMetric', 'Notification']
+          content = open('init_docker_db.sql', encoding='utf-8').read()
           missing = [t for t in tables if f'dbo.{t}' not in content]
           if missing:
               print('❌ Missing required table(s) in init_docker_db.sql:', missing)
               exit(1)
-          seeds = ['ADMIN', 'PT', 'MEMBER', 'admin', 'admin@gymsystem.vn', 'PLAN01', 'PLAN02', 'PLAN03', 'PLAN04']
+          seeds = ['SUPERADMIN', 'ADMIN', 'PT', 'MEMBER', 'admin', 'admin@gymsystem.vn', 'PLAN01', 'PLAN02', 'PLAN03', 'PLAN04']
           missing_seeds = [s for s in seeds if s not in content]
           if missing_seeds:
               print('❌ Missing required seed data in init_docker_db.sql:', missing_seeds)
               exit(1)
-          print('✅ init_docker_db.sql verified with all 9 tables and required seed data.')
+          print('✅ init_docker_db.sql verified with all 10 tables and required seed data.')
           "
 
       - name: Test Docker SQL Server Container Initialization
@@ -223,22 +223,22 @@ jobs:
             sleep 2
           done
 
-          echo "📥 Executing Document/init_docker_db.sql into SQL Server container..."
-          docker cp Document/init_docker_db.sql mssql-ci:/tmp/init_docker_db.sql
+          echo "📥 Executing init_docker_db.sql into SQL Server container..."
+          docker cp init_docker_db.sql mssql-ci:/tmp/init_docker_db.sql
           docker exec mssql-ci /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "CiTest@2026Secure!" -C -i /tmp/init_docker_db.sql
 
           echo "🔍 Verifying database creation and seed data assertions..."
           docker exec mssql-ci /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "CiTest@2026Secure!" -C -d GymManagementDb -Q "
             SET NOCOUNT ON;
-            DECLARE @tblCount INT = (SELECT COUNT(*) FROM sys.tables WHERE name IN ('Role', 'User', 'PackagePlan', 'PTAvailability', 'PTTrainingSession', 'MemberSubscription', 'CheckInLog', 'Invoice', 'MemberBodyMetric'));
-            IF @tblCount <> 9 BEGIN
-              RAISERROR('Expected 9 tables, found %d', 16, 1, @tblCount);
+            DECLARE @tblCount INT = (SELECT COUNT(*) FROM sys.tables WHERE name IN ('Role', 'User', 'PackagePlan', 'PTAvailability', 'PTTrainingSession', 'MemberSubscription', 'CheckInLog', 'Invoice', 'MemberBodyMetric', 'Notification'));
+            IF @tblCount <> 10 BEGIN
+              RAISERROR('Expected 10 tables, found %d', 16, 1, @tblCount);
             END
-            DECLARE @adminCount INT = (SELECT COUNT(*) FROM dbo.[User] WHERE UserName = 'admin' AND RoleID = 'ADMIN' AND Status = 'ACTIVE');
+            DECLARE @adminCount INT = (SELECT COUNT(*) FROM dbo.[User] WHERE UserName = 'admin' AND RoleID IN ('ADMIN', 'SUPERADMIN') AND Status = 'ACTIVE');
             IF @adminCount <> 1 BEGIN
               RAISERROR('Admin user seed not found!', 16, 1);
             END
-            PRINT '✅ Docker SQL Server verified successfully with 9 tables and active Admin user.';
+            PRINT '✅ Docker SQL Server verified successfully with 10 tables and active Admin user.';
           "
 
           echo "🧹 Cleaning up ephemeral SQL Server container..."
