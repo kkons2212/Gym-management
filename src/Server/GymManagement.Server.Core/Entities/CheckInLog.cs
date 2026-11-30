@@ -7,9 +7,9 @@ public sealed class CheckInLog
 {
     public string CheckInId { get; set; } = string.Empty;
 
-    public DateOnly? CheckInAt { get; set; }
+    public DateTime? CheckInAt { get; set; }
 
-    public DateOnly? check_in_at
+    public DateTime? check_in_at
     {
         get
         {

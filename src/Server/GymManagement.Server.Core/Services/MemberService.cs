@@ -608,21 +608,42 @@ public sealed class MemberService : IMemberService
     {
         ArgumentNullException.ThrowIfNull(userName);
 
+        DateTime? fromDateTime = null;
+        if (fromDate.HasValue)
+        {
+            fromDateTime = fromDate.Value.ToDateTime(TimeOnly.MinValue);
+        }
+
+        DateTime? toDateTimeExclusive = null;
+        if (toDate.HasValue)
+        {
+            toDateTimeExclusive = toDate.Value.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        }
+
         var logs = await _unitOfWork.Repository<CheckInLog>()
             .FindAsync(
                 c => c.UserName == userName &&
-                     (fromDate == null || c.CheckInAt >= fromDate) &&
-                     (toDate == null || c.CheckInAt <= toDate),
+                     (fromDateTime == null || c.CheckInAt >= fromDateTime) &&
+                     (toDateTimeExclusive == null || c.CheckInAt < toDateTimeExclusive),
                 cancellationToken);
 
         return logs
             .OrderByDescending(c => c.CheckInAt)
-            .Select(c => new WorkoutHistoryResponse(
-                CheckInId: c.CheckInId,
-                CheckInDate: c.CheckInAt ?? DateOnly.MinValue,
-                Status: c.Status ?? string.Empty,
-                DenialReason: c.DenialReason,
-                AssignedPtName: null))    // PT name resolved khi có EF Core JOIN
+            .Select(c =>
+            {
+                DateOnly checkInDate = DateOnly.MinValue;
+                if (c.CheckInAt.HasValue)
+                {
+                    checkInDate = DateOnly.FromDateTime(c.CheckInAt.Value);
+                }
+
+                return new WorkoutHistoryResponse(
+                    CheckInId: c.CheckInId,
+                    CheckInDate: checkInDate,
+                    Status: c.Status ?? string.Empty,
+                    DenialReason: c.DenialReason,
+                    AssignedPtName: null);    // PT name resolved khi có EF Core JOIN
+            })
             .ToList();
     }
 

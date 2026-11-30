@@ -24,7 +24,7 @@ public class CheckInLogConfiguration : IEntityTypeConfiguration<CheckInLog>
 
         builder.Property(c => c.CheckInAt)
             .HasColumnName("check_in_at")
-            .HasColumnType("date")
+            .HasColumnType("datetime2")
             .IsRequired(false);
 
         builder.Property(c => c.Status)
