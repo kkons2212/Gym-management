@@ -32,7 +32,7 @@ public interface IApiClient
     Task<InBodyMetricDto> RecordInBodyMetricAsync(InBodyEntryRequest request);
 
     // Packages & POS Billing (UC05, UC07)
-    Task<IReadOnlyList<PackagePlanDto>> GetPackagePlansAsync();
+    Task<IReadOnlyList<PackagePlanDto>> GetPackagePlansAsync(bool includeInactive = false);
     Task<IReadOnlyList<InvoiceDto>> GetInvoicesAsync(string? searchQuery = null, DateTime? fromDate = null, DateTime? toDate = null);
     Task<InvoiceDto> CreateInvoiceAsync(CreateInvoiceRequest request);
     Task<VietQrPayloadDto> GenerateVietQrAsync(string invoiceCode, decimal amount, string transferContent);

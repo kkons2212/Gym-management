@@ -25,7 +25,7 @@ public class StatusToBrushConverter : IValueConverter
             return new SolidColorBrush(ColorHelper.FromArgb(255, 217, 119, 6)); // Amber 600
         }
 
-        if (status == "EXPIRED" || status == "CANCELLED" || status == "DANGER" || status == "FAILED")
+        if (status == "EXPIRED" || status == "CANCELLED" || status == "DANGER" || status == "FAILED" || status == "DISCONTINUED")
         {
             return new SolidColorBrush(ColorHelper.FromArgb(255, 220, 38, 38)); // Red 600
         }
@@ -279,6 +279,7 @@ public class StatusTextConverter : IValueConverter
             "SUCCESS" => "Thành Công",
             "FAILED" => "Thất Bại",
             "DENIED" => "Từ Chối",
+            "DISCONTINUED" => "Ngừng Kinh Doanh",
             _ => status
         };
     }

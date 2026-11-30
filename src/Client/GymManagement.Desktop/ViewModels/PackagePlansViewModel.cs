@@ -56,7 +56,7 @@ public partial class PackagePlansViewModel : ObservableObject
             IsLoading = true;
             StatusMessage = null;
 
-            var packages = await _apiClient.GetPackagePlansAsync();
+            var packages = await _apiClient.GetPackagePlansAsync(includeInactive: true);
             Packages.Clear();
             foreach (var p in packages)
             {

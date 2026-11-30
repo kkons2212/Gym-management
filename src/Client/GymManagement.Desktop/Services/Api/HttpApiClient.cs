@@ -212,9 +212,15 @@ public sealed class HttpApiClient : IApiClient
     // 4. PACKAGES & POS BILLING (UC05, UC07)
     // ─────────────────────────────────────────────────────────────────────────
 
-    public async Task<IReadOnlyList<PackagePlanDto>> GetPackagePlansAsync()
+    public async Task<IReadOnlyList<PackagePlanDto>> GetPackagePlansAsync(bool includeInactive = false)
     {
-        var response = await _httpClient.GetAsync("/api/v1/admin/packages?includeInactive=false");
+        string includeFlag = "false";
+        if (includeInactive)
+        {
+            includeFlag = "true";
+        }
+
+        var response = await _httpClient.GetAsync($"/api/v1/admin/packages?includeInactive={includeFlag}");
         return await HandleResponseAsync<IReadOnlyList<PackagePlanDto>>(response);
     }
 
