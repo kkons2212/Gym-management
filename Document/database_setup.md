@@ -1,5 +1,5 @@
 # HƯỚNG DẪN THIẾT LẬP DOCKER SQL SERVER CHO DỰ ÁN GYM MANAGEMENT
-**Tài liệu tham chiếu:** [`Document/dev_rule.md`](dev_rule.md) | [`Document/dev_mapping.md`](dev_mapping.md) | [`Document/init_docker_db.sql`](init_docker_db.sql)
+**Tài liệu tham chiếu:** [`Document/dev_rule.md`](dev_rule.md) | [`Document/dev_mapping.md`](dev_mapping.md) | [`init_docker_db.sql`](../init_docker_db.sql)
 
 ---
 
@@ -71,7 +71,7 @@ docker run -d --name mssql \
 
 ### Bước 3: Khởi tạo CSDL GymManagementDb và Nạp Dữ Liệu Mẫu
 
-Dự án đã cung cấp sẵn script DDL 9 bảng vật lý và dữ liệu hạt giống (Seed Data) tại [`Document/init_docker_db.sql`](init_docker_db.sql).
+Dự án đã cung cấp sẵn script DDL 9 bảng vật lý và dữ liệu hạt giống (Seed Data) tại [`init_docker_db.sql`](../init_docker_db.sql).
 
 Bạn có thể chọn 1 trong 2 cách sau để khởi tạo:
 
@@ -87,7 +87,7 @@ Nếu muốn chạy trực tiếp bằng dòng lệnh:
 
 ```bash
 # 1. Sao chép file SQL vào trong container
-docker cp Document/init_docker_db.sql mssql:/tmp/init_docker_db.sql
+docker cp init_docker_db.sql mssql:/tmp/init_docker_db.sql
 
 # 2. Thực thi script khởi tạo qua sqlcmd
 docker exec -it mssql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "SqlServer@2026" -C -i /tmp/init_docker_db.sql
