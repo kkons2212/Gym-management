@@ -172,7 +172,7 @@
                                         </Border>
                                         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
                                             <Button Content="Sửa" Click="OnEditPackageClicked" Height="30" FontSize="11" Padding="10,0" />
-                                            <Button Content="Xóa" Click="OnDeletePackageClicked" Height="30" FontSize="11" Padding="10,0"
+                                            <Button Content="Ngừng kinh doanh" Click="OnDeletePackageClicked" Height="30" FontSize="11" Padding="10,0"
                                                     Background="#3D1212" BorderBrush="{StaticResource StatusDangerBrush}" BorderThickness="1"
                                                     Foreground="{StaticResource StatusDangerBrush}" />
                                         </StackPanel>

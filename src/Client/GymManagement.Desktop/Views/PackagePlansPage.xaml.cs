@@ -53,9 +53,9 @@ public sealed partial class PackagePlansPage : Page
         {
             var confirmDialog = new ContentDialog
             {
-                Title = "XÁC NHẬN XÓA GÓI TẬP",
-                Content = $"Bạn có chắc chắn muốn xóa gói tập '{plan.Name}' ({plan.PlanId}) khỏi hệ thống không?\n\nLưu ý: Nếu gói tập đã có hội viên đăng ký hoặc phát sinh hóa đơn, hệ thống sẽ tự động chuyển sang trạng thái 'Ngừng kinh doanh' thay vì xóa vật lý.",
-                PrimaryButtonText = "Xác nhận xóa",
+                Title = "XÁC NHẬN NGỪNG KINH DOANH",
+                Content = $"Bạn có chắc chắn muốn ngừng kinh doanh gói tập '{plan.Name}' ({plan.PlanId}) không?\n\nLưu ý: Nếu gói tập đã có hội viên đăng ký hoặc phát sinh hóa đơn, hệ thống sẽ chuyển sang trạng thái 'Ngừng kinh doanh' để bảo toàn dữ liệu; nếu chưa có giao dịch nào, gói tập sẽ được xóa khỏi danh mục.",
+                PrimaryButtonText = "Ngừng kinh doanh",
                 CloseButtonText = "Hủy bỏ",
                 DefaultButton = ContentDialogButton.Close,
                 XamlRoot = this.XamlRoot

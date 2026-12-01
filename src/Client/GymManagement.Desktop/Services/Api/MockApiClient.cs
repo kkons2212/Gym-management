@@ -433,6 +433,19 @@ public class MockApiClient : IApiClient
 
     public Task<InvoiceDto> ConfirmPaymentAsync(string invoiceCode)
     {
+        var existing = _invoices.FirstOrDefault(i => i.InvoiceCode == invoiceCode);
+        if (existing != null)
+        {
+            int index = _invoices.IndexOf(existing);
+            var paidInvoice = existing with
+            {
+                Status = "PAID",
+                PaidAt = DateTime.Now
+            };
+            _invoices[index] = paidInvoice;
+            return Task.FromResult(paidInvoice);
+        }
+
         return Task.FromResult(new InvoiceDto(
             "INV001",
             invoiceCode,
