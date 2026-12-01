@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="GymManagement.Desktop.Views.CheckInCounterPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -199,7 +199,7 @@
                 <!-- Result Card -->
                 <Border Visibility="{x:Bind ViewModel.HasResult, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                         Background="{StaticResource BgSurfaceBrush}"
-                        BorderBrush="{x:Bind ViewModel.IsSuccess, Mode=OneWay, Converter={StaticResource StatusToBrushConverter}}"
+                        BorderBrush="{x:Bind ViewModel.ResultStatus, Mode=OneWay, Converter={StaticResource StatusToBrushConverter}}"
                         BorderThickness="2"
                         CornerRadius="16">
                     <Grid>
@@ -208,9 +208,9 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <!-- Top Banner (Green or Red Static Banner) -->
+                        <!-- Top Banner (Green, Amber for Frozen, or Red Banner) -->
                         <Border Grid.Row="0"
-                                Background="{x:Bind ViewModel.IsSuccess, Mode=OneWay, Converter={StaticResource StatusToBrushConverter}}"
+                                Background="{x:Bind ViewModel.ResultStatus, Mode=OneWay, Converter={StaticResource StatusToBrushConverter}}"
                                 CornerRadius="14,14,0,0"
                                 Padding="16,12">
                             <TextBlock Text="{x:Bind ViewModel.StatusBanner, Mode=OneWay}"
@@ -235,6 +235,17 @@
                                            FontSize="14" FontWeight="SemiBold"
                                            Foreground="{StaticResource AccentPrimaryBrush}"
                                            HorizontalAlignment="Center" />
+                                <Border Visibility="{x:Bind ViewModel.IsFrozen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        Background="#D97706"
+                                        CornerRadius="10"
+                                        Padding="12,4"
+                                        Margin="0,4,0,0"
+                                        HorizontalAlignment="Center">
+                                    <TextBlock Text="GÓI TẬP ĐANG BẢO LƯU"
+                                               FontSize="12"
+                                               FontWeight="Bold"
+                                               Foreground="#FFFFFF" />
+                                </Border>
                             </StackPanel>
 
                             <!-- Error Message if Failed -->

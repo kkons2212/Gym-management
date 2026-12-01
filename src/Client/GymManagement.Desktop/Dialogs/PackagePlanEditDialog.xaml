@@ -10,7 +10,7 @@
 
     <StackPanel Spacing="14" Width="460">
         <!-- Subtitle -->
-        <TextBlock Text="Cập nhật thông số giá, thời hạn, quyền lợi và trạng thái của gói dịch vụ."
+        <TextBlock Text="Cập nhật thông số giá, thời hạn và quyền lợi của gói dịch vụ."
                    FontSize="12"
                    Foreground="{StaticResource TextSecondaryBrush}" />
 
@@ -32,24 +32,11 @@
             <TextBox x:Name="TxtDescription" PlaceholderText="Mô tả chi tiết..." Height="54" TextWrapping="Wrap" AcceptsReturn="True" />
         </StackPanel>
 
-        <!-- Price & Status -->
-        <Grid ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <StackPanel Grid.Column="0" Spacing="4">
-                <TextBlock Text="Đơn giá niêm yết (VNĐ) *" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-                <NumberBox x:Name="NbPrice" Minimum="0" SpinButtonPlacementMode="Inline" Height="36" />
-            </StackPanel>
-            <StackPanel Grid.Column="1" Spacing="4">
-                <TextBlock Text="Trạng thái kinh doanh" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-                <ComboBox x:Name="CboStatus" HorizontalAlignment="Stretch" Height="36">
-                    <ComboBoxItem Content="Đang kinh doanh" Tag="ACTIVE" IsSelected="True" />
-                    <ComboBoxItem Content="Ngừng kinh doanh" Tag="DISCONTINUED" />
-                </ComboBox>
-            </StackPanel>
-        </Grid>
+        <!-- Price -->
+        <StackPanel Spacing="4">
+            <TextBlock Text="Đơn giá niêm yết (VNĐ) *" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+            <NumberBox x:Name="NbPrice" Minimum="0" SpinButtonPlacementMode="Inline" Height="36" />
+        </StackPanel>
 
         <!-- Duration & Max Check-in -->
         <Grid ColumnSpacing="12">

@@ -274,6 +274,9 @@ public partial class PosBillingViewModel : ObservableObject
         }
 
         IsLoading = true;
+        CreatedInvoice = null;
+        IsInvoiceCreated = false;
+
         try
         {
             string? adminUserName = null;
@@ -290,10 +293,11 @@ public partial class PosBillingViewModel : ObservableObject
                 adminUserName
             );
 
-            CreatedInvoice = await _apiClient.CreateInvoiceAsync(req);
+            var createdInvoice = await _apiClient.CreateInvoiceAsync(req);
+            CreatedInvoice = await _apiClient.ConfirmPaymentAsync(createdInvoice.InvoiceCode);
             IsInvoiceCreated = true;
             IsVietQrModalOpen = false;
-            StatusMessage = $"Đã tạo hóa đơn {CreatedInvoice.InvoiceCode} thành công!";
+            StatusMessage = $"Đã thanh toán và xuất hóa đơn {CreatedInvoice.InvoiceCode} thành công!";
         }
         catch (Exception ex)
         {

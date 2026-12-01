@@ -134,7 +134,7 @@ public sealed partial class PosBillingPage : Page
 
     private async Task ShowReceiptDialogAsync()
     {
-        if (ViewModel.CreatedInvoice != null)
+        if (ViewModel.IsInvoiceCreated && ViewModel.CreatedInvoice != null)
         {
             var receiptDialog = new Dialogs.ReceiptPreviewDialog(ViewModel.CreatedInvoice)
             {

@@ -65,6 +65,12 @@ public partial class CheckInCounterViewModel : ObservableObject, IDisposable
     private bool _isSuccess;
 
     [ObservableProperty]
+    private bool _isFrozen;
+
+    [ObservableProperty]
+    private string _resultStatus = "SUCCESS";
+
+    [ObservableProperty]
     private string _statusBanner = string.Empty;
 
     [ObservableProperty]
@@ -246,8 +252,11 @@ public partial class CheckInCounterViewModel : ObservableObject, IDisposable
         else
         {
             IsSuccess = false;
+            IsFrozen = false;
+            ResultStatus = "FAILED";
             StatusBanner = "TỪ CHỐI CHECK-IN • KHÔNG TÌM THẤY QR";
             MemberName = "File ảnh";
+            PlanName = string.Empty;
             ErrorMessage = "Không tìm thấy hoặc không thể giải mã mã QR trong file hình ảnh đã chọn.";
             HasResult = true;
             StartAutoResetTimer();
@@ -422,6 +431,8 @@ public partial class CheckInCounterViewModel : ObservableObject, IDisposable
     {
         IsLoading = true;
         HasResult = false;
+        IsFrozen = false;
+        PlanName = string.Empty;
         ErrorMessage = null;
 
         try
@@ -430,6 +441,8 @@ public partial class CheckInCounterViewModel : ObservableObject, IDisposable
             response = await _apiClient.CheckInAsync(request);
 
             IsSuccess = true;
+            IsFrozen = false;
+            ResultStatus = "SUCCESS";
             StatusBanner = "CHECK-IN THÀNH CÔNG • CỔNG MỞ";
             MemberName = response.MemberName;
             PlanName = response.PlanName;
@@ -443,7 +456,22 @@ public partial class CheckInCounterViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             IsSuccess = false;
-            StatusBanner = "TỪ CHỐI CHECK-IN • CỔNG KHÓA";
+            bool isFrozenError = ex.Message.Contains("FROZEN", StringComparison.OrdinalIgnoreCase) ||
+                                 ex.Message.Contains("bảo lưu", StringComparison.OrdinalIgnoreCase);
+
+            if (isFrozenError)
+            {
+                IsFrozen = true;
+                ResultStatus = "FROZEN";
+                StatusBanner = "GÓI TẬP ĐANG BẢO LƯU • TẠM NGƯNG CHECK-IN";
+            }
+            else
+            {
+                IsFrozen = false;
+                ResultStatus = "FAILED";
+                StatusBanner = "TỪ CHỐI CHECK-IN • CỔNG KHÓA";
+            }
+
             if (!string.IsNullOrWhiteSpace(request.MemberCode))
             {
                 MemberName = request.MemberCode;

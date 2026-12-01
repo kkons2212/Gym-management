@@ -53,29 +53,7 @@ public sealed partial class PackagePlanEditDialog : ContentDialog
             PnlPtSessions.Visibility = Visibility.Visible;
         }
 
-        SelectStatus(plan.Status);
-
         PrimaryButtonClick += PackagePlanEditDialog_PrimaryButtonClick;
-    }
-
-    private void SelectStatus(string status)
-    {
-        if (string.IsNullOrWhiteSpace(status))
-        {
-            return;
-        }
-
-        foreach (var item in CboStatus.Items)
-        {
-            if (item is ComboBoxItem cbi && cbi.Tag != null)
-            {
-                if (string.Equals(cbi.Tag.ToString(), status, StringComparison.OrdinalIgnoreCase))
-                {
-                    CboStatus.SelectedItem = cbi;
-                    return;
-                }
-            }
-        }
     }
 
     private void CbIsPtIncluded_CheckedChanged(object sender, RoutedEventArgs e)
@@ -128,12 +106,6 @@ public sealed partial class PackagePlanEditDialog : ContentDialog
             return;
         }
 
-        string selectedStatus = "ACTIVE";
-        if (CboStatus.SelectedItem is ComboBoxItem statusItem && statusItem.Tag != null)
-        {
-            selectedStatus = statusItem.Tag.ToString() ?? "ACTIVE";
-        }
-
         // 2. Idempotency Lock
         IsPrimaryButtonEnabled = false;
         PrSaving.Visibility = Visibility.Visible;
@@ -148,8 +120,7 @@ public sealed partial class PackagePlanEditDialog : ContentDialog
                 durationDays,
                 maxCheckIn,
                 isPtIncluded,
-                totalPtSessions,
-                selectedStatus
+                totalPtSessions
             );
 
             SavedPlan = await _apiClient.UpdatePackagePlanAsync(_targetPlan.PlanId, request);
