@@ -446,12 +446,23 @@ public sealed class CheckInService : ICheckInService
                 throw new NotFoundException($"Hội viên {user.FullName ?? user.UserName} chưa đăng ký gói tập nào.");
             }
 
-            // Ưu tiên chọn gói tập đang ACTIVE
-            subscription = userSubs.FirstOrDefault(s => string.Equals(s.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase));
+            // Ưu tiên chọn gói tập đang ACTIVE, sau đó tới FROZEN, cuối cùng lấy gói mới nhất
+            var orderedSubs = userSubs
+                .OrderByDescending(s => s.CreatedAt)
+                .ThenByDescending(s => s.SubscriptionId)
+                .ToList();
+
+            subscription = orderedSubs.FirstOrDefault(
+                s => string.Equals(s.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase));
             if (subscription == null)
             {
-                // Nếu không có gói ACTIVE, lấy gói gần nhất để báo lỗi chính xác
-                subscription = userSubs.Last();
+                subscription = orderedSubs.FirstOrDefault(
+                    s => string.Equals(s.Status, "FROZEN", StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (subscription == null)
+            {
+                subscription = orderedSubs.First();
             }
         }
 
