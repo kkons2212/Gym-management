@@ -25,7 +25,8 @@ public record MemberDto(
     string? SubscriptionId = null,
     string? ActiveSubscriptionId = null,
     string? AssignedPtId = null,
-    byte? Gender = null
+    byte? Gender = null,
+    bool IsPtIncluded = false
 )
 {
     public string UserId => UserName;
@@ -47,7 +48,8 @@ public record MemberSearchResponse(
     int RemainingCheckInSessions,
     int RemainingPtSessions,
     string? AssignedPtId = null,
-    byte? Gender = null
+    byte? Gender = null,
+    bool IsPtIncluded = false
 );
 
 /// <summary>

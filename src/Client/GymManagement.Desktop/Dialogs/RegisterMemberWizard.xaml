@@ -109,6 +109,6 @@
         </Border>
 
         <!-- Validation error text -->
-        <TextBlock x:Name="TxtValidationError" Foreground="{StaticResource StatusDangerBrush}" FontSize="12" Visibility="Collapsed" />
+        <TextBlock x:Name="TxtValidationError" Foreground="{StaticResource StatusDangerBrush}" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed" />
     </StackPanel>
 </ContentDialog>

@@ -143,7 +143,8 @@ public sealed class HttpApiClient : IApiClient
                     SubscriptionId: m.ActiveSubscriptionId,
                     ActiveSubscriptionId: m.ActiveSubscriptionId,
                     AssignedPtId: m.AssignedPtId,
-                    Gender: m.Gender
+                    Gender: m.Gender,
+                    IsPtIncluded: m.IsPtIncluded
                 ));
             }
         }

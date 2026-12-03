@@ -16,6 +16,7 @@
     <!-- Booking Wizard Component -->
     <PtBookingWizard AssignedPtId="@_subscription?.AssignedPtId"
                      AssignedPtName="@_subscription?.AssignedPtName"
+                     IsAssignedPtActive="@(_subscription?.IsAssignedPtActive ?? true)"
                      RemainingPtSessions="@(_subscription?.RemainingPtSessions ?? 0)"
                      OnBookingSuccess="HandleBookingSuccessAsync" />
 

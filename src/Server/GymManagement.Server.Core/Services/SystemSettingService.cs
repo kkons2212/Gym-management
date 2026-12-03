@@ -28,6 +28,8 @@ public sealed class SystemSettingService : ISystemSettingService
 
     private const string RoleIdAdmin = "ADMIN";
     private const string RoleIdSuperAdmin = "SUPERADMIN";
+    private const string RoleIdPt = "PT";
+    private const string RoleIdTrainer = "TRAINER";
     private const string StatusActive = "ACTIVE";
     private const string StatusLocked = "LOCKED";
     private const string StatusInactive = "INACTIVE";
@@ -374,6 +376,14 @@ public sealed class SystemSettingService : ISystemSettingService
             {
                 throw new BusinessRuleException("Chỉ Quản trị viên cấp cao (SuperAdmin) mới có quyền thao tác trên tài khoản SuperAdmin.");
             }
+        }
+
+        bool isPtAccount = string.Equals(user.RoleId, RoleIdPt, StringComparison.OrdinalIgnoreCase) ||
+                           string.Equals(user.RoleId, RoleIdTrainer, StringComparison.OrdinalIgnoreCase);
+        bool isLockOrDisable = cleanStatus == StatusLocked || cleanStatus == StatusInactive;
+        if (isPtAccount && isLockOrDisable)
+        {
+            await EnsurePtHasNoBookedScheduleAsync(user, cancellationToken);
         }
 
         user.Status = cleanStatus;
@@ -767,6 +777,33 @@ public sealed class SystemSettingService : ISystemSettingService
     // =========================================================================
     // 6. PRIVATE HELPER METHODS
     // =========================================================================
+
+    private async Task EnsurePtHasNoBookedScheduleAsync(
+        User ptUser,
+        CancellationToken cancellationToken)
+    {
+        int bookedSessionCount = await _unitOfWork.Repository<PTTrainingSession>()
+            .CountAsync(
+                s => s.PtId == ptUser.UserName && s.Status == "Booked",
+                cancellationToken);
+
+        int bookedSlotCount = await _unitOfWork.Repository<PTAvailability>()
+            .CountAsync(
+                a => a.PtId == ptUser.UserName && a.IsBooked == 1,
+                cancellationToken);
+
+        if (bookedSessionCount > 0 || bookedSlotCount > 0)
+        {
+            string displayName = ptUser.UserName;
+            if (!string.IsNullOrWhiteSpace(ptUser.FullName))
+            {
+                displayName = ptUser.FullName;
+            }
+
+            throw new BusinessRuleException(
+                $"Không thể khóa tài khoản PT '{displayName}' vì PT đã đăng ký lịch rảnh và đang có hội viên đặt lịch chưa hoàn thành.");
+        }
+    }
 
     private static UserDto MapToUserDto(User user, string? roleName)
     {

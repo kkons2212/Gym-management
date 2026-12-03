@@ -85,6 +85,23 @@ public sealed class MemberService : IMemberService
                   u.UserName.Contains(keyword)),
             cancellationToken);
 
+        var planRepo = _unitOfWork.Repository<PackagePlan>();
+        var planMap = new Dictionary<string, PackagePlan>(StringComparer.OrdinalIgnoreCase);
+        if (planRepo != null)
+        {
+            var allPlans = await planRepo.GetAllAsync(cancellationToken);
+            if (allPlans != null)
+            {
+                foreach (var p in allPlans)
+                {
+                    if (!string.IsNullOrWhiteSpace(p.PlanId))
+                    {
+                        planMap[p.PlanId] = p;
+                    }
+                }
+            }
+        }
+
         var result = new List<MemberSearchResponse>(users.Count);
         foreach (var u in users)
         {
@@ -95,6 +112,21 @@ public sealed class MemberService : IMemberService
             if (string.Equals(memberStatus, "ACTIVE", StringComparison.OrdinalIgnoreCase) && activeSub != null && !string.IsNullOrWhiteSpace(activeSub.Status))
             {
                 memberStatus = activeSub.Status;
+            }
+
+            bool isPtIncluded = false;
+            if (activeSub != null)
+            {
+                if (activeSub.RemainingPtSessions > 0)
+                {
+                    isPtIncluded = true;
+                }
+                else if (!string.IsNullOrWhiteSpace(activeSub.PlanId) &&
+                         planMap.TryGetValue(activeSub.PlanId, out var matchedPlan) &&
+                         matchedPlan.IsPtIncluded == 1)
+                {
+                    isPtIncluded = true;
+                }
             }
 
             result.Add(new MemberSearchResponse(
@@ -109,7 +141,8 @@ public sealed class MemberService : IMemberService
                 RemainingCheckInSessions: activeSub?.RemainingCheckInSessions ?? 0,
                 RemainingPtSessions: activeSub?.RemainingPtSessions ?? 0,
                 AssignedPtId: activeSub?.AssignedPtId,
-                Gender: u.Gender));
+                Gender: u.Gender,
+                IsPtIncluded: isPtIncluded));
         }
 
         _logger.LogInformation(
@@ -201,6 +234,12 @@ public sealed class MemberService : IMemberService
             }
             string passwordHash = BCrypt.Net.BCrypt.HashPassword(rawPassword);
 
+            string? cleanEmail = null;
+            if (!string.IsNullOrWhiteSpace(request.Email))
+            {
+                cleanEmail = request.Email.Trim();
+            }
+
             // Tạo tài khoản hội viên trong bảng [User]
             var newUser = new User
             {
@@ -208,7 +247,7 @@ public sealed class MemberService : IMemberService
                 RoleId = RoleIdMember,
                 FullName = request.FullName.Trim(),
                 Phone = request.Phone.Trim(),
-                Email = request.Email.Trim(),
+                Email = cleanEmail,
                 PasswordHash = passwordHash,
                 Gender = request.Gender,
                 Status = StatusActive,
@@ -660,9 +699,6 @@ public sealed class MemberService : IMemberService
 
         if (string.IsNullOrWhiteSpace(req.Phone) || !System.Text.RegularExpressions.Regex.IsMatch(req.Phone.Trim(), @"^0\d{9}$"))
             errors.Add("Số điện thoại không hợp lệ. Vui lòng nhập đúng 10 chữ số (bắt đầu bằng 0).");
-
-        if (string.IsNullOrWhiteSpace(req.Email) || !req.Email.Contains('@'))
-            errors.Add("Email không hợp lệ.");
 
         if (string.IsNullOrWhiteSpace(req.PlanId))
             errors.Add("Gói tập không được để trống.");

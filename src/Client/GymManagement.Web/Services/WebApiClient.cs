@@ -129,6 +129,7 @@ public sealed class WebApiClient : IWebApiClient
             }
 
             string? assignedPtName = null;
+            bool isAssignedPtActive = true;
             if (!string.IsNullOrWhiteSpace(sub.AssignedPtId))
             {
                 assignedPtName = sub.AssignedPtId;
@@ -136,9 +137,13 @@ public sealed class WebApiClient : IWebApiClient
                 {
                     var ptReq = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/pt/trainers/{Uri.EscapeDataString(sub.AssignedPtId)}");
                     var ptProfile = await SendAsync<PtProfileDto>(ptReq);
-                    if (ptProfile != null && !string.IsNullOrWhiteSpace(ptProfile.FullName))
+                    if (ptProfile != null)
                     {
-                        assignedPtName = ptProfile.FullName;
+                        if (!string.IsNullOrWhiteSpace(ptProfile.FullName))
+                        {
+                            assignedPtName = ptProfile.FullName;
+                        }
+                        isAssignedPtActive = ptProfile.IsActive;
                     }
                 }
                 catch (Exception)
@@ -161,7 +166,8 @@ public sealed class WebApiClient : IWebApiClient
                 AssignedPtId: sub.AssignedPtId,
                 AssignedPtName: assignedPtName,
                 FreezeStartDate: sub.FreezeStartDate,
-                FreezeEndDate: sub.FreezeEndDate
+                FreezeEndDate: sub.FreezeEndDate,
+                IsAssignedPtActive: isAssignedPtActive
             );
         }
         catch (NotFoundException)

@@ -25,7 +25,8 @@ public record MemberSubscriptionDetailDto(
     string? AssignedPtId,
     string? AssignedPtName,
     DateOnly? FreezeStartDate,
-    DateOnly? FreezeEndDate
+    DateOnly? FreezeEndDate,
+    bool IsAssignedPtActive = true
 );
 
 public record UpdateMemberProfileRequest(

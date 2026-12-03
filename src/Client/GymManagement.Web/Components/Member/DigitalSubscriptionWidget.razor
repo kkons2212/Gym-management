@@ -77,6 +77,10 @@ else
                 <div>
                     <span>HLV:&nbsp;</span>
                     <strong style="color: #C084FC;">@_subscription.AssignedPtName</strong>
+                    @if (!_subscription.IsAssignedPtActive)
+                    {
+                        <span style="color: #FBBF24; font-weight: 600;"> (Đang tạm khóa — liên hệ Admin để đổi PT)</span>
+                    }
                 </div>
             }
         </div>

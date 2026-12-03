@@ -248,6 +248,13 @@ public class PtServiceTests
             .ReturnsAsync(slot);
         _uowMock.Setup(u => u.Repository<PTAvailability>()).Returns(availRepoMock.Object);
 
+        var ptUserRepoMock = new Mock<IGenericRepository<User>>();
+        ptUserRepoMock
+            .Setup(r => r.FindSingleOrDefaultAsync(
+                It.IsAny<Expression<Func<User, bool>>>(), default))
+            .ReturnsAsync(new User { UserName = "PT-01", RoleId = "PT", Status = "ACTIVE" });
+        _uowMock.Setup(u => u.Repository<User>()).Returns(ptUserRepoMock.Object);
+
         // Subscription còn 0 buổi PT
         var subscription = BuildSubscription("SUB-001", "MB-01", assignedPtId: "PT-01",
             remainingPtSessions: 0);
@@ -266,6 +273,42 @@ public class PtServiceTests
         // Assert
         await act.Should().ThrowAsync<BusinessRuleException>()
             .WithMessage("*không còn số buổi*");
+    }
+
+    [Fact]
+    public async Task BookSessionAsync_WhenPtIsLocked_ThrowsBusinessRuleException()
+    {
+        // Arrange
+        var request = new BookSessionRequest(
+            MemberUserName: "MB-01",
+            AvailabilityId: "AVL-001",
+            WorkoutNotes: null);
+
+        var slot = BuildSlot("AVL-001", "PT-01", isBooked: false,
+            date: DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)));
+
+        var availRepoMock = new Mock<IGenericRepository<PTAvailability>>();
+        availRepoMock
+            .Setup(r => r.FindSingleOrDefaultAsync(
+                It.IsAny<Expression<Func<PTAvailability, bool>>>(), default))
+            .ReturnsAsync(slot);
+        _uowMock.Setup(u => u.Repository<PTAvailability>()).Returns(availRepoMock.Object);
+
+        var ptUserRepoMock = new Mock<IGenericRepository<User>>();
+        ptUserRepoMock
+            .Setup(r => r.FindSingleOrDefaultAsync(
+                It.IsAny<Expression<Func<User, bool>>>(), default))
+            .ReturnsAsync(new User { UserName = "PT-01", RoleId = "PT", Status = "LOCKED" });
+        _uowMock.Setup(u => u.Repository<User>()).Returns(ptUserRepoMock.Object);
+
+        SetupExecuteTransaction();
+
+        // Act
+        Func<Task> act = () => _sut.BookSessionAsync(request);
+
+        // Assert
+        await act.Should().ThrowAsync<BusinessRuleException>()
+            .WithMessage("*tạm khóa*");
     }
 
     [Fact]

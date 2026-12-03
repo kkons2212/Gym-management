@@ -126,6 +126,19 @@ public sealed partial class SettingsPage : Page
             if (res == ContentDialogResult.Primary)
             {
                 await ViewModel.ToggleLockUserCommand.ExecuteAsync(user);
+                if (!ViewModel.IsSuccess && !string.IsNullOrWhiteSpace(ViewModel.StatusMessage))
+                {
+                    await Task.Delay(100);
+                    var errorDialog = new ContentDialog
+                    {
+                        Title = "KHÔNG THỂ THAY ĐỔI TRẠNG THÁI",
+                        Content = ViewModel.StatusMessage,
+                        CloseButtonText = "Đã hiểu",
+                        DefaultButton = ContentDialogButton.Close,
+                        XamlRoot = this.XamlRoot
+                    };
+                    await errorDialog.ShowAsync();
+                }
             }
         }
     }

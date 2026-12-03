@@ -175,7 +175,8 @@
                                     <DropDownButton Content="Thao tác…" Height="30" FontSize="11" Padding="8,2">
                                         <DropDownButton.Flyout>
                                             <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                                <MenuFlyoutItem Text="Phân công PT" Click="OnAssignPtClicked" Icon="Contact" />
+                                                <MenuFlyoutItem Text="Phân công PT" Click="OnAssignPtClicked" Icon="Contact"
+                                                                Visibility="{x:Bind IsPtIncluded, Converter={StaticResource BoolToVisibilityConverter}}" />
                                                 <MenuFlyoutItem Text="Bảo lưu gói tập" Click="OnFreezeClicked" Icon="Pause" />
                                                 <MenuFlyoutSeparator />
                                                 <MenuFlyoutItem Text="Hủy đăng ký gói" Click="OnCancelSubscriptionClicked" Icon="Cancel" Foreground="{StaticResource StatusDangerBrush}" />

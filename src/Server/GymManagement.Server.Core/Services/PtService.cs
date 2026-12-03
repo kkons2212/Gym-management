@@ -453,6 +453,14 @@ public sealed class PtService : IPtService
     {
         ArgumentNullException.ThrowIfNull(ptId);
 
+        var pt = await _unitOfWork.Repository<User>()
+            .FindSingleOrDefaultAsync(u => u.UserName == ptId, cancellationToken);
+
+        if (pt == null || !string.Equals(pt.Status, StatusActive, StringComparison.OrdinalIgnoreCase))
+        {
+            return Array.Empty<PtSlotDto>();
+        }
+
         var slots = await _unitOfWork.Repository<PTAvailability>()
             .FindAsync(
                 s => s.PtId == ptId &&
@@ -770,6 +778,12 @@ public sealed class PtService : IPtService
                 throw new NotFoundException($"Không tìm thấy HLV với mã: {request.PtId}");
             }
 
+            if (!string.Equals(pt.Status, StatusActive, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new BusinessRuleException(
+                    "Huấn luyện viên phụ trách hiện đang tạm khóa. Vui lòng liên hệ quản trị viên để được phân công PT mới.");
+            }
+
             var member = await _unitOfWork.Repository<User>()
                 .FindSingleOrDefaultAsync(
                     u => u.UserName == request.MemberId,
@@ -916,6 +930,8 @@ public sealed class PtService : IPtService
                     cancellationToken)
                 ?? throw new BusinessRuleException(
                     "Khung giờ này của PT vừa được đặt, vui lòng chọn khung giờ khác.");
+
+            await EnsurePtIsActiveAsync(slot.PtId, cancellationToken);
 
             // 2. Lấy gói tập của hội viên — phải có AssignedPtId khớp với PtId của slot
             var subscription = await _unitOfWork.Repository<MemberSubscription>()
@@ -1088,6 +1104,8 @@ public sealed class PtService : IPtService
             {
                 throw new BusinessRuleException("Chỉ có thể đổi lịch ca tập đang ở trạng thái Đã đặt.");
             }
+
+            await EnsurePtIsActiveAsync(session.PtId, cancellationToken);
 
             // Kiểm tra slot mới còn trống và thuộc cùng PT
             var newSlot = await _unitOfWork.Repository<PTAvailability>()
@@ -1422,6 +1440,21 @@ public sealed class PtService : IPtService
     // =========================================================================
     // 11. PRIVATE HELPER METHODS — Business Logic
     // =========================================================================
+
+    /// <summary>Kiểm tra tài khoản PT có đang hoạt động (ACTIVE) không.</summary>
+    private async Task EnsurePtIsActiveAsync(
+        string ptId,
+        CancellationToken cancellationToken)
+    {
+        var pt = await _unitOfWork.Repository<User>()
+            .FindSingleOrDefaultAsync(u => u.UserName == ptId, cancellationToken);
+
+        if (pt == null || !string.Equals(pt.Status, StatusActive, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new BusinessRuleException(
+                "Huấn luyện viên phụ trách hiện đang tạm khóa. Vui lòng liên hệ quản trị viên để được phân công PT mới.");
+        }
+    }
 
     /// <summary>Lấy thời gian hiện tại theo múi giờ Việt Nam (UTC+7).</summary>
     private static DateTime GetVietnamNow() => DateTime.UtcNow.AddHours(7);

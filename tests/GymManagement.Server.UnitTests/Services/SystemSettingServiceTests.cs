@@ -27,6 +27,8 @@ public class SystemSettingServiceTests
     private readonly Mock<IGenericRepository<Role>> _roleRepoMock;
     private readonly Mock<IGenericRepository<PackagePlan>> _packageRepoMock;
     private readonly Mock<IGenericRepository<MemberSubscription>> _subRepoMock;
+    private readonly Mock<IGenericRepository<PTTrainingSession>> _ptSessionRepoMock;
+    private readonly Mock<IGenericRepository<PTAvailability>> _ptAvailRepoMock;
     private readonly SystemSettingService _sut;
 
     public SystemSettingServiceTests()
@@ -37,11 +39,15 @@ public class SystemSettingServiceTests
         _roleRepoMock = new Mock<IGenericRepository<Role>>();
         _packageRepoMock = new Mock<IGenericRepository<PackagePlan>>();
         _subRepoMock = new Mock<IGenericRepository<MemberSubscription>>();
+        _ptSessionRepoMock = new Mock<IGenericRepository<PTTrainingSession>>();
+        _ptAvailRepoMock = new Mock<IGenericRepository<PTAvailability>>();
 
         _uowMock.Setup(u => u.Repository<User>()).Returns(_userRepoMock.Object);
         _uowMock.Setup(u => u.Repository<Role>()).Returns(_roleRepoMock.Object);
         _uowMock.Setup(u => u.Repository<PackagePlan>()).Returns(_packageRepoMock.Object);
         _uowMock.Setup(u => u.Repository<MemberSubscription>()).Returns(_subRepoMock.Object);
+        _uowMock.Setup(u => u.Repository<PTTrainingSession>()).Returns(_ptSessionRepoMock.Object);
+        _uowMock.Setup(u => u.Repository<PTAvailability>()).Returns(_ptAvailRepoMock.Object);
 
         _uowMock.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
@@ -578,5 +584,47 @@ public class SystemSettingServiceTests
         result.Should().HaveCount(1);
         result[0].PlanId.Should().Be("ACT");
         result[0].Status.Should().Be("ACTIVE");
+    }
+
+    [Fact]
+    public async Task SetUserStatusAsync_WhenLockingPtWithBookedSession_ThrowsBusinessRuleException()
+    {
+        // Arrange
+        var ptUser = new User { UserName = "pt01", RoleId = "PT", FullName = "PT Hùng", Status = "ACTIVE" };
+        _userRepoMock.Setup(r => r.GetByIdAsync("pt01", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ptUser);
+        _ptSessionRepoMock.Setup(r => r.CountAsync(It.IsAny<Expression<Func<PTTrainingSession, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+        _ptAvailRepoMock.Setup(r => r.CountAsync(It.IsAny<Expression<Func<PTAvailability, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(0);
+
+        // Act
+        Func<Task> act = () => _sut.SetUserStatusAsync("pt01", "LOCKED", "admin01");
+
+        // Assert
+        await act.Should().ThrowAsync<BusinessRuleException>()
+            .WithMessage("*hội viên đặt lịch*");
+    }
+
+    [Fact]
+    public async Task SetUserStatusAsync_WhenLockingPtWithoutBookedSchedule_UpdatesStatusToLocked()
+    {
+        // Arrange
+        var ptUser = new User { UserName = "pt01", RoleId = "PT", FullName = "PT Hùng", Status = "ACTIVE" };
+        _userRepoMock.Setup(r => r.GetByIdAsync("pt01", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ptUser);
+        _ptSessionRepoMock.Setup(r => r.CountAsync(It.IsAny<Expression<Func<PTTrainingSession, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(0);
+        _ptAvailRepoMock.Setup(r => r.CountAsync(It.IsAny<Expression<Func<PTAvailability, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(0);
+        _roleRepoMock.Setup(r => r.GetByIdAsync("PT", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Role { RoleId = "PT", RoleName = "PT" });
+
+        // Act
+        var result = await _sut.SetUserStatusAsync("pt01", "LOCKED", "admin01");
+
+        // Assert
+        result.Status.Should().Be("LOCKED");
+        _userRepoMock.Verify(r => r.Update(ptUser), Times.Once);
     }
 }

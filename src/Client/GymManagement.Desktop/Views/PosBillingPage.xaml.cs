@@ -146,34 +146,38 @@ public sealed partial class PosBillingPage : Page
 
     private async void BtnQuickAddMember_Click(object sender, RoutedEventArgs e)
     {
-        IApiClient api;
-        RegisterMemberWizard dialog;
-        ContentDialogResult result;
-        string registeredPhone;
-
-        api = App.GetService<IApiClient>();
+        IApiClient api = App.GetService<IApiClient>();
         var packages = await api.GetPackagePlansAsync();
+        string registeredPhone = string.Empty;
 
-        dialog = new RegisterMemberWizard(packages);
-        dialog.XamlRoot = this.XamlRoot;
-
-        result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary && dialog.SelectedPackage != null)
+        var dialog = new RegisterMemberWizard(packages, async wizard =>
         {
-            registeredPhone = dialog.Phone;
+            if (wizard.SelectedPackage == null)
+            {
+                return false;
+            }
+
+            registeredPhone = wizard.Phone;
             var req = new RegisterMemberRequest(
-                dialog.FullName,
-                dialog.Phone,
-                dialog.Email,
-                dialog.SelectedPackage.PlanId,
+                wizard.FullName,
+                wizard.Phone,
+                wizard.Email,
+                wizard.SelectedPackage.PlanId,
                 DateOnly.FromDateTime(DateTime.Today),
                 "Admin",
-                dialog.MemberCode,
-                dialog.Password,
-                dialog.GenderValue
+                wizard.MemberCode,
+                wizard.Password,
+                wizard.GenderValue
             );
 
             await api.RegisterMemberAsync(req);
+            return true;
+        });
+        dialog.XamlRoot = this.XamlRoot;
+
+        await dialog.ShowAsync();
+        if (dialog.IsSubmitted && dialog.SelectedPackage != null)
+        {
             await ViewModel.ReloadMembersAsync();
 
             var newMem = ViewModel.Members.FirstOrDefault(m => m.Phone == registeredPhone);
