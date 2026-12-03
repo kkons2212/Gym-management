@@ -21,6 +21,7 @@ public sealed class BillingService : IBillingService
     private const string VietQrPaymentMethod = "VIETQR";
     private const string PurchaseTransaction = "SUBSCRIPTION_PURCHASE";
     private const string RenewalTransaction = "SUBSCRIPTION_RENEWAL";
+    private const string UpgradeTransaction = "SUBSCRIPTION_UPGRADE";
 
     private readonly IUnitOfWork _unitOfWork;
     private readonly IVietQrAdapter _vietQrAdapter;
@@ -73,7 +74,7 @@ public sealed class BillingService : IBillingService
         }
 
         string transactionType = RequireText(request.TransactionType, "Loại giao dịch").ToUpperInvariant();
-        if (transactionType is not (PurchaseTransaction or RenewalTransaction))
+        if (transactionType is not (PurchaseTransaction or RenewalTransaction or UpgradeTransaction))
         {
             throw new ValidationException("Loại giao dịch không hợp lệ.");
         }
@@ -95,23 +96,47 @@ public sealed class BillingService : IBillingService
             throw new BusinessRuleException("Thời hạn gói tập phải lớn hơn 0 ngày.");
         }
 
-        if (plan.Price is not decimal price ||
+        decimal? effectivePrice = plan.Price;
+        if (request.OverrideAmount.HasValue && request.OverrideAmount.Value > 0)
+        {
+            effectivePrice = request.OverrideAmount.Value;
+        }
+
+        if (effectivePrice is not decimal price ||
             price <= 0 ||
             decimal.Truncate(price) != price)
         {
             throw new BusinessRuleException("Giá gói tập phải là số nguyên dương phù hợp với hóa đơn.");
         }
 
-        var subscription = new MemberSubscription
+        MemberSubscription? newSubscription = null;
+        string targetSubscriptionId;
+
+        if (!string.IsNullOrWhiteSpace(request.ExistingSubscriptionId))
         {
-            SubscriptionId = NewId(),
-            UserName = user.UserName,
-            PlanId = plan.PlanId,
-            Status = PendingStatus,
-            CreatedAt = DateOnly.FromDateTime(DateTime.UtcNow),
-            RemainingCheckInSessions = plan.MaxCheckInSessions ?? 0,
-            RemainingPtSessions = plan.TotalPtSessions ?? 0
-        };
+            string existingSubId = request.ExistingSubscriptionId.Trim();
+            var existingSub = await _unitOfWork.Repository<MemberSubscription>()
+                .FindSingleOrDefaultAsync(
+                    s => s.SubscriptionId == existingSubId && s.UserName == user.UserName,
+                    cancellationToken)
+                ?? throw new NotFoundException($"Không tìm thấy gói hội viên: {existingSubId}");
+            targetSubscriptionId = existingSub.SubscriptionId;
+        }
+        else
+        {
+            newSubscription = new MemberSubscription
+            {
+                SubscriptionId = NewId(),
+                UserName = user.UserName,
+                PlanId = plan.PlanId,
+                Status = PendingStatus,
+                CreatedAt = DateOnly.FromDateTime(DateTime.UtcNow),
+                RemainingCheckInSessions = plan.MaxCheckInSessions ?? 0,
+                RemainingPtSessions = plan.TotalPtSessions ?? 0
+            };
+            targetSubscriptionId = newSubscription.SubscriptionId;
+        }
+
         var invoice = new Invoice
         {
             InvoiceId = NewId(),
@@ -121,7 +146,7 @@ public sealed class BillingService : IBillingService
             PaymentMethod = paymentMethod,
             Status = PendingStatus,
             UserName = user.UserName,
-            SubscriptionId = subscription.SubscriptionId
+            SubscriptionId = targetSubscriptionId
         };
 
         string? adminName = null;
@@ -143,7 +168,11 @@ public sealed class BillingService : IBillingService
 
         await _unitOfWork.ExecuteTransactionAsync(async () =>
         {
-            await _unitOfWork.Repository<MemberSubscription>().AddAsync(subscription, cancellationToken);
+            if (newSubscription != null)
+            {
+                await _unitOfWork.Repository<MemberSubscription>().AddAsync(newSubscription, cancellationToken);
+            }
+
             await _unitOfWork.Repository<Invoice>().AddAsync(invoice, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
         }, cancellationToken);
@@ -270,26 +299,34 @@ public sealed class BillingService : IBillingService
                 throw new BusinessRuleException("Hóa đơn không còn ở trạng thái chờ thanh toán.");
             }
 
-            var subscriptions = await _unitOfWork.Repository<MemberSubscription>()
-                .FindAsync(s => s.UserName == invoice.UserName && s.Status == ActiveStatus, cancellationToken);
-            foreach (var existingSubscription in subscriptions)
-            {
-                existingSubscription.Status = CancelledStatus;
-                _unitOfWork.Repository<MemberSubscription>().Update(existingSubscription);
-            }
-
             var subscription = await _unitOfWork.Repository<MemberSubscription>()
                 .FindSingleOrDefaultAsync(s => s.SubscriptionId == invoice.SubscriptionId, cancellationToken)
                 ?? throw new NotFoundException($"Không tìm thấy gói hội viên: {invoice.SubscriptionId}");
-            DateOnly startDate = DateOnly.FromDateTime(paidAt);
-            subscription.Status = ActiveStatus;
-            subscription.StartDate = startDate;
-            subscription.EndDate = startDate.AddDays(context.Plan.DurationDays!.Value);
-            if (string.IsNullOrWhiteSpace(subscription.QrCode))
+
+            bool isAlreadyActiveExtension =
+                (invoice.TransactionType == UpgradeTransaction || invoice.TransactionType == RenewalTransaction) &&
+                subscription.Status == ActiveStatus;
+
+            if (!isAlreadyActiveExtension)
             {
-                subscription.QrCode = $"GYM-{context.User.UserName}-{Guid.NewGuid():N}".ToUpperInvariant();
+                var subscriptions = await _unitOfWork.Repository<MemberSubscription>()
+                    .FindAsync(s => s.UserName == invoice.UserName && s.Status == ActiveStatus, cancellationToken);
+                foreach (var existingSubscription in subscriptions)
+                {
+                    existingSubscription.Status = CancelledStatus;
+                    _unitOfWork.Repository<MemberSubscription>().Update(existingSubscription);
+                }
+
+                DateOnly startDate = DateOnly.FromDateTime(paidAt);
+                subscription.Status = ActiveStatus;
+                subscription.StartDate = startDate;
+                subscription.EndDate = startDate.AddDays(context.Plan.DurationDays!.Value);
+                if (string.IsNullOrWhiteSpace(subscription.QrCode))
+                {
+                    subscription.QrCode = $"GYM-{context.User.UserName}-{Guid.NewGuid():N}".ToUpperInvariant();
+                }
+                _unitOfWork.Repository<MemberSubscription>().Update(subscription);
             }
-            _unitOfWork.Repository<MemberSubscription>().Update(subscription);
 
             invoice.Status = PaidStatus;
             invoice.PaidAt = DateOnly.FromDateTime(paidAt);

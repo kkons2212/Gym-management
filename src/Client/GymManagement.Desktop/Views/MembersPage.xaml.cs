@@ -116,38 +116,120 @@ public sealed partial class MembersPage : Page
         var result = await dialog.ShowAsync();
         if (result == ContentDialogResult.Primary && dialog.SelectedPlan != null)
         {
-            string targetSubId = member.UserName;
-            if (!string.IsNullOrWhiteSpace(member.ActiveSubscriptionId))
+            try
             {
-                targetSubId = member.ActiveSubscriptionId;
-            }
-            else if (!string.IsNullOrWhiteSpace(member.SubscriptionId))
-            {
-                targetSubId = member.SubscriptionId;
-            }
-
-            if (dialog.IsUpgrade)
-            {
-                var req = new UpgradeSubscriptionRequest(targetSubId, dialog.SelectedPlan.PlanId, "admin");
-                await api.UpgradeSubscriptionAsync(member.UserName, req);
-            }
-            else
-            {
-                DateOnly startDate = DateOnly.FromDateTime(DateTime.Today);
-                if (member.EndDate.HasValue)
+                if (dialog.PaymentMethod == "VIETQR" && dialog.TotalAmount > 0)
                 {
-                    DateOnly currentEnd = DateOnly.FromDateTime(member.EndDate.Value);
-                    if (currentEnd >= startDate)
+                    string transferContent = $"GYM {member.UserName} {dialog.SelectedPlan.PlanId}";
+                    var qrPayload = await api.GenerateVietQrAsync("TEMP", dialog.TotalAmount, transferContent);
+
+                    await Task.Delay(100);
+
+                    var qrDialog = new VietQrPaymentDialog(
+                        qrPayload.Amount,
+                        qrPayload.BankName,
+                        qrPayload.BankAccount,
+                        qrPayload.TransferContent,
+                        qrPayload.QrDataUrl,
+                        api)
                     {
-                        startDate = currentEnd.AddDays(1);
+                        XamlRoot = this.XamlRoot
+                    };
+
+                    var qrResult = await qrDialog.ShowAsync();
+                    if (!qrDialog.IsPaymentConfirmed && qrResult != ContentDialogResult.Primary)
+                    {
+                        return;
                     }
                 }
 
-                var req = new RenewSubscriptionRequest(targetSubId, dialog.SelectedPlan.PlanId, startDate, "admin");
-                await api.RenewSubscriptionAsync(member.UserName, req);
-            }
+                string targetSubId = member.UserName;
+                if (!string.IsNullOrWhiteSpace(member.ActiveSubscriptionId))
+                {
+                    targetSubId = member.ActiveSubscriptionId;
+                }
+                else if (!string.IsNullOrWhiteSpace(member.SubscriptionId))
+                {
+                    targetSubId = member.SubscriptionId;
+                }
 
-            await ViewModel.LoadMembersAsync();
+                string adminUserName = "admin";
+                var sessionService = App.GetService<IAdminSessionService>();
+                if (sessionService != null && sessionService.CurrentUser != null)
+                {
+                    adminUserName = sessionService.CurrentUser.UserId;
+                }
+
+                SubscriptionDetailResponse updatedSub;
+                string transactionType;
+                decimal? overrideAmount = null;
+
+                if (dialog.IsUpgrade)
+                {
+                    var req = new UpgradeSubscriptionRequest(targetSubId, dialog.SelectedPlan.PlanId, adminUserName);
+                    updatedSub = await api.UpgradeSubscriptionAsync(member.UserName, req);
+                    transactionType = "SUBSCRIPTION_UPGRADE";
+                    if (dialog.TotalAmount > 0)
+                    {
+                        overrideAmount = dialog.TotalAmount;
+                    }
+                }
+                else
+                {
+                    DateOnly startDate = DateOnly.FromDateTime(DateTime.Today);
+                    if (member.EndDate.HasValue)
+                    {
+                        DateOnly currentEnd = DateOnly.FromDateTime(member.EndDate.Value);
+                        if (currentEnd >= startDate)
+                        {
+                            startDate = currentEnd.AddDays(1);
+                        }
+                    }
+
+                    var req = new RenewSubscriptionRequest(targetSubId, dialog.SelectedPlan.PlanId, startDate, adminUserName);
+                    updatedSub = await api.RenewSubscriptionAsync(member.UserName, req);
+                    transactionType = "SUBSCRIPTION_RENEWAL";
+                }
+
+                if (dialog.TotalAmount > 0)
+                {
+                    var invoiceReq = new CreateInvoiceRequest(
+                        member.UserName,
+                        dialog.SelectedPlan.PlanId,
+                        dialog.PaymentMethod,
+                        transactionType,
+                        adminUserName,
+                        updatedSub.SubscriptionId,
+                        overrideAmount
+                    );
+
+                    var invoice = await api.CreateInvoiceAsync(invoiceReq);
+                    var confirmedInvoice = await api.ConfirmPaymentAsync(invoice.InvoiceCode);
+
+                    await Task.Delay(100);
+                    var receiptDialog = new ReceiptPreviewDialog(confirmedInvoice)
+                    {
+                        XamlRoot = this.XamlRoot
+                    };
+                    await receiptDialog.ShowAsync();
+                }
+
+                await ViewModel.LoadMembersAsync();
+            }
+            catch (Exception ex)
+            {
+                await Task.Delay(100);
+                var errorDialog = new ContentDialog
+                {
+                    Title = "Thông báo",
+                    Content = $"Không thể hoàn tất thanh toán: {ex.Message}",
+                    CloseButtonText = "Đóng",
+                    DefaultButton = ContentDialogButton.Close,
+                    XamlRoot = this.XamlRoot
+                };
+                await errorDialog.ShowAsync();
+                await ViewModel.LoadMembersAsync();
+            }
         }
     }
 

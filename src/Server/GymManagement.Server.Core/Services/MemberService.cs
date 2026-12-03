@@ -428,10 +428,41 @@ public sealed class MemberService : IMemberService
             // Tạo subscription mới với gói được chọn
             int subCount = await _unitOfWork.Repository<MemberSubscription>()
                 .CountAsync(cancellationToken: cancellationToken);
-            string newSubId = $"{SubscriptionIdPrefix}-{subCount + 1:D5}";
+            string newSubId;
+            do
+            {
+                subCount++;
+                newSubId = $"{SubscriptionIdPrefix}-{subCount:D5}";
+            } while (await _unitOfWork.Repository<MemberSubscription>().ExistsAsync(s => s.SubscriptionId == newSubId, cancellationToken));
+
             string qrCode = GenerateQrCode($"{request.SubscriptionId}-RENEW");
 
             var endDate = request.NewStartDate.AddDays(plan.DurationDays ?? 30);
+
+            string? assignedPtId = null;
+            if (plan.IsPtIncluded == 1 && !string.IsNullOrWhiteSpace(oldSub.AssignedPtId))
+            {
+                assignedPtId = oldSub.AssignedPtId;
+            }
+
+            int carryCheckIn = 0;
+            int carryPt = 0;
+            DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+            bool oldStillUsable = (oldSub.Status == StatusActive || oldSub.Status == StatusFrozen) &&
+                                  (!oldSub.EndDate.HasValue || oldSub.EndDate.Value >= today);
+            if (oldStillUsable)
+            {
+                if (oldSub.RemainingCheckInSessions > 0)
+                {
+                    carryCheckIn = oldSub.RemainingCheckInSessions;
+                }
+                if (oldSub.RemainingPtSessions > 0)
+                {
+                    carryPt = oldSub.RemainingPtSessions;
+                }
+                oldSub.Status = StatusCancelled;
+                _unitOfWork.Repository<MemberSubscription>().Update(oldSub);
+            }
 
             var newSub = new MemberSubscription
             {
@@ -441,10 +472,11 @@ public sealed class MemberService : IMemberService
                 QrCode = qrCode,
                 StartDate = request.NewStartDate,
                 EndDate = endDate,
-                RemainingCheckInSessions = plan.MaxCheckInSessions ?? 0,
-                RemainingPtSessions = plan.TotalPtSessions ?? 0,
+                RemainingCheckInSessions = carryCheckIn + (plan.MaxCheckInSessions ?? 0),
+                RemainingPtSessions = carryPt + (plan.TotalPtSessions ?? 0),
+                AssignedPtId = assignedPtId,
                 Status = StatusActive,
-                CreatedAt = DateOnly.FromDateTime(DateTime.UtcNow)
+                CreatedAt = today
             };
 
             await _unitOfWork.Repository<MemberSubscription>().AddAsync(newSub, cancellationToken);
@@ -891,7 +923,11 @@ public sealed class MemberService : IMemberService
 
         if (subs != null && subs.Count > 0)
         {
-            return subs.OrderByDescending(s => s.CreatedAt).FirstOrDefault();
+            return subs
+                .OrderByDescending(s => s.CreatedAt)
+                .ThenByDescending(s => s.EndDate)
+                .ThenByDescending(s => s.SubscriptionId)
+                .FirstOrDefault();
         }
 
         // Fallback tương thích với Unit Test mock chỉ thiết lập FindSingleOrDefaultAsync
