@@ -5,7 +5,9 @@ public record CreateInvoiceRequest(
     string PlanId,
     string PaymentMethod,
     string TransactionType,
-    string? AdminUserName = null
+    string? AdminUserName = null,
+    string? ExistingSubscriptionId = null,
+    decimal? OverrideAmount = null
 );
 
 public record InvoiceDto(
