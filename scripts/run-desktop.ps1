@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Khởi chạy Frontend Desktop WinUI 3 (GymManagement.Desktop - x64).
 .EXAMPLE

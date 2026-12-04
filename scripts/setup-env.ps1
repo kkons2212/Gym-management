@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Thiết lập toàn bộ môi trường (Docker SQL Server + Database + .NET Restore + Dev Cert) cho dự án Gym Management.
 #>
