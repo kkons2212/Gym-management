@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Khởi chạy Frontend Blazor Web (GymManagement.Web).
 .EXAMPLE

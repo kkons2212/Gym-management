@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Khởi chạy Backend API (GymManagement.Server.Api).
 .EXAMPLE
